@@ -104,6 +104,29 @@
   .pool h4 { font-size: 14px; margin: 16px 0 8px; color: var(--accent); }
   .pool .list li.gone span:first-child { text-decoration: line-through; color: var(--muted); }
   footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 48px; }
+  .hidden { display: none !important; }
+  .gate { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 28px 24px; text-align: center; }
+  .gate h2 { font-size: 20px; margin: 0 0 8px; }
+  .gate p { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0 0 18px; }
+  .gate .row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .gate input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 15px; background: var(--card); }
+  .gate .or { color: var(--muted); font-size: 13px; margin: 14px 0; }
+  .btn { border: none; background: var(--ink); color: #fff; border-radius: 12px; padding: 12px 16px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .btn.accent { background: var(--accent); }
+  .btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+  .codebox { font-family: ui-monospace, Menlo, monospace; font-size: 24px; letter-spacing: 2px; background: var(--accent-soft); color: var(--accent); border-radius: 12px; padding: 14px; margin: 12px 0; font-weight: 700; }
+  .err { color: #c0392b; font-size: 13px; min-height: 18px; margin-top: 6px; }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 18px; flex-wrap: wrap; }
+  .bar .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .bar button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
+  .x { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 15px; padding: 0 2px; line-height: 1; }
+  .list li .right { display: flex; gap: 8px; align-items: center; }
+  .sub { margin-top: 10px; }
+  .sub summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .sub form { margin-top: 10px; flex-wrap: wrap; }
+  .pinned .edit { float: right; background: none; border: 1px solid #5a4f48; color: #cbbfb4; border-radius: 999px; font-size: 11px; padding: 3px 10px; cursor: pointer; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: .95; }
 </style>
 </head>
 <body>
@@ -113,61 +136,119 @@
     <p>오늘의 작은 모험</p>
   </header>
 
-  <div class="filters" id="filters"></div>
-
-  <div class="stage">
-    <div class="card" id="card">
-      <div class="placeholder">버튼을 눌러 오늘의 데이트를 뽑아 보세요</div>
+  <!-- 시작 화면: 커플 공간 만들기 / 코드로 들어가기 -->
+  <div id="gate" class="gate hidden">
+    <h2>우리 둘만의 주사위 공간</h2>
+    <p>한 사람이 공간을 만들고, 받은 커플 코드를 상대에게 보내 주세요.<br>같은 코드로 들어오면 두 폰에 기록이 함께 보여요.</p>
+    <div id="newWrap">
+      <button class="btn accent" id="createBtn" style="width:100%">새 커플 공간 만들기</button>
     </div>
-  </div>
-
-  <button class="draw" id="drawBtn">데이트 뽑기</button>
-  <div class="actions">
-    <button id="redrawBtn" disabled>다른 거!</button>
-    <button id="doneBtn" disabled>이거 했어요 ✓</button>
-  </div>
-
-  <section>
-    <h3>📌 언젠가 꼭</h3>
-    <div class="pinned">
-      <small>고정 미션</small>
-      정동진에서 일출 보며 내년에 하고 싶은 것 세 가지씩 적어 교환하기
+    <div id="createdWrap" class="hidden">
+      <p style="margin:0">우리 커플 코드예요. 상대에게 보내 주세요.</p>
+      <div class="codebox" id="newCode"></div>
+      <div class="row">
+        <button class="btn ghost" id="copyInviteBtn" style="flex:1">초대 링크 복사</button>
+        <button class="btn accent" id="enterBtn" style="flex:1">시작하기</button>
+      </div>
     </div>
-  </section>
-
-  <section>
-    <details class="pool">
-      <summary>🎲 뽑기 상자 들여다보기 <span id="poolCount"></span></summary>
-      <div id="poolList"></div>
-    </details>
-  </section>
-
-  <section>
-    <h3>💝 우리가 고른 데이트</h3>
-    <ul class="list" id="wishList"></ul>
-  </section>
-
-  <section>
-    <h3>➕ 아이디어 추가하기</h3>
-    <form id="addForm">
-      <input id="newTitle" placeholder="예: 한강에서 연날리기" required>
-      <select id="newCat"></select>
-      <button type="submit">추가</button>
+    <div class="or">또는 받은 코드로 들어가기</div>
+    <form class="row" id="joinForm">
+      <input id="joinCode" placeholder="예: 8F2A-11C0-9B3D" autocomplete="off" autocapitalize="characters">
+      <button class="btn" type="submit">들어가기</button>
     </form>
-  </section>
+    <div class="err" id="gateErr"></div>
+  </div>
 
-  <section>
-    <h3>✅ 우리가 한 것들</h3>
-    <ul class="list" id="doneList"></ul>
-  </section>
+  <!-- 본 화면 -->
+  <div id="app" class="hidden">
+    <div class="bar">
+      <span>우리 코드 <b id="myCode"></b></span>
+      <span class="chips">
+        <button id="barInvite">초대 링크 복사</button>
+        <button id="barRefresh">새로고침</button>
+        <button id="barLeave">나가기</button>
+      </span>
+    </div>
 
-  <section>
-    <h3>🌱 우리의 시작</h3>
-    <ol class="timeline" id="timeline"></ol>
-  </section>
+    <div class="filters" id="filters"></div>
 
-  <footer>함께 한 것들은 이 브라우저에 저장돼요</footer>
+    <div class="stage">
+      <div class="card" id="card">
+        <div class="placeholder">버튼을 눌러 오늘의 데이트를 뽑아 보세요</div>
+      </div>
+    </div>
+
+    <button class="draw" id="drawBtn">데이트 뽑기</button>
+    <div class="actions">
+      <button id="redrawBtn" disabled>다른 거!</button>
+      <button id="doneBtn" disabled>이거 했어요 ✓</button>
+    </div>
+
+    <section>
+      <h3>📌 언젠가 꼭</h3>
+      <div class="pinned">
+        <button class="edit" id="pinEditBtn">수정</button>
+        <small>고정 미션</small>
+        <span id="pinnedText"></span>
+      </div>
+      <form id="pinForm" class="hidden" style="margin-top:8px">
+        <input id="pinInput" maxlength="200" placeholder="꼭 함께 하고 싶은 한 가지">
+        <button type="submit">저장</button>
+      </form>
+    </section>
+
+    <section>
+      <details class="pool">
+        <summary>🎲 뽑기 상자 들여다보기 <span id="poolCount"></span></summary>
+        <div id="poolList"></div>
+      </details>
+    </section>
+
+    <section>
+      <h3>💝 우리가 고른 데이트</h3>
+      <ul class="list" id="wishList"></ul>
+    </section>
+
+    <section>
+      <h3>➕ 아이디어 추가하기</h3>
+      <form id="addForm">
+        <input id="newTitle" placeholder="예: 한강에서 연날리기" maxlength="100" required>
+        <select id="newCat"></select>
+        <button type="submit">추가</button>
+      </form>
+    </section>
+
+    <section>
+      <h3>✅ 우리가 한 것들</h3>
+      <ul class="list" id="doneList"></ul>
+      <details class="sub">
+        <summary>지난 데이트 직접 기록하기</summary>
+        <form id="doneForm">
+          <input id="doneDate" type="date" required>
+          <input id="doneTitle" placeholder="예: 성수동 팝업 구경" maxlength="100" required>
+          <button type="submit">기록</button>
+        </form>
+      </details>
+    </section>
+
+    <section>
+      <h3>🌱 우리의 시작</h3>
+      <ol class="timeline" id="timeline"></ol>
+      <details class="sub">
+        <summary>연대기에 한 줄 더하기</summary>
+        <form id="storyForm">
+          <input id="storyDate" placeholder="2026.05.29" maxlength="20" style="max-width:120px">
+          <input id="storyTitle" placeholder="처음 만난 날" maxlength="100" required>
+          <label style="font-size:13px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="storyBig">강조</label>
+          <button type="submit">추가</button>
+        </form>
+      </details>
+    </section>
+
+    <footer>우리 둘의 기록은 커플 코드로 함께 저장돼요</footer>
+  </div>
 </main>
+<div class="toast" id="toast"></div>
 
 <script>
 const CATEGORIES = {
@@ -204,12 +285,6 @@ const BASE_IDEAS = [
   { t: "한 달 목표 세우고 같이 공부·작업하기", d: "각자 할 일 정하고 집중 시간 뒤에 맛있는 걸로 보상", c: "product" },
   { t: "연탄 나눔 봉사", d: "앞치마에 까만 손자국은 훈장. 겨울 운동량은 헬스장 한 달 치", c: "product" },
   { t: "같이 헌혈하고 든든한 한 끼", d: "팔 한 번 걷어 누군가를 돕는 하루. 끝나면 고기는 의무 사항", c: "product" },
-  { t: "노들섬 산책과 한강 노을", d: "해 질 무렵 맞춰 가서 잔디 언덕에 앉아 노을 구경하기", c: "wish" },
-  { t: "둘이 같이 등산", d: "정상에서 먹는 간식은 무조건 두 배로 맛있음", c: "wish" },
-  { t: "신세계 또는 현대백화점 크리스마스 구경", d: "외벽 미디어아트와 크리스마스 장식 보고 사진 남기기", c: "wish" },
-  { t: "북악스카이웨이 드라이브 & 삼청동 수제비", d: "팔각정에서 서울 야경 보고, 내려와서 뜨끈한 수제비로 마무리", c: "wish" },
-  { t: "도서관 가서 책 읽기", d: "각자 고른 책 읽다가 마음에 든 한 문장씩 바꿔 읽기", c: "wish" },
-  { t: "한양도성길 걷기", d: "성곽 따라 천천히 걸으며 서울 내려다보기. 완주보다 수다가 목표", c: "wish" },
   { t: "클라이밍 체험 수업 같이 듣기", d: "누가 더 높이 가나 내기. 진 사람이 저녁 메뉴 양보", c: "active" },
   { t: "탱고 원데이 클래스", d: "발을 밟아도 웃으면서 넘어가기가 규칙", c: "first" },
   { t: "둘이 처음 해 보는 것 다섯 가지 미션", d: "하루 안에 다섯 개 다 해내면 성공", c: "first" },
@@ -232,47 +307,20 @@ const BASE_IDEAS = [
   { t: "VR 체험관", d: "현실에서 못 하는 모험을 같이", c: "indoor" },
 ];
 
-// ===== 캘린더에서 가져온 기록 (검토 후 반영) =====
-const STORY = [
-  { date: "2026.05.29", t: "처음 포착된 날" },
-  { date: "2026.08", t: "몇 번의 우연한 마주침" },
-  { date: "2026.08.27", t: "마을버스" },
-  { date: "2026.09.08", t: "전화번호 교환" },
-  { date: "2026.09.27", t: "피자" },
-  { date: "2026.09.29", t: "한정선" },
-  { date: "2026.09.30", t: "몬치치" },
-  { date: "2026.10.05", t: "서촌 이자카야, 동네 밖 첫 데이트", big: true },
-];
+// ===== 서버 연결 (Supabase, 커플 코드 방식) =====
+const API_URL = "https://itlbgytwzcuvpbekyfiz.supabase.co";
+const API_KEY = "sb_publishable_J8uSbXrY-PW20AEwlx4GMg_coiiZEHB";
 
-const CALENDAR_DONE = [
-  { date: "2026-10-05", t: "서촌 이자카야" },
-  { date: "2026-10-08", t: "용문시장 호떡과 쌀국수" },
-  { date: "2026-10-11", t: "명동 쇼핑" },
-  { date: "2026-10-13", t: "타코" },
-  { date: "2026-10-18", t: "영화관, 평양냉면, 떡볶이" },
-  { date: "2026-10-19", t: "용산 카페와 집밥" },
-  { date: "2026-10-20", t: "효창공원" },
-  { date: "2026-10-22", t: "오목 대결" },
-  { date: "2026-10-23", t: "억새 구경" },
-  { date: "2026-10-24", t: "월미도" },
-  { date: "2026-10-25", t: "회크닉" },
-  { date: "2026-10-27", t: "순대국과 코인노래방" },
-  { date: "2026-10-30", t: "동묘앞" },
-  { date: "2026-10-31", t: "이태원 코스프레 (브레이킹 배드)" },
-  { date: "2026-11-01", t: "통닭" },
-  { date: "2026-11-03", t: "생선 요리와 피자설기" },
-  { date: "2026-11-06", t: "남산 나이트 페스티벌" },
-  { date: "2026-11-07", t: "덕수궁" },
-  { date: "2026-11-11", t: "육칼" },
-  { date: "2026-11-13", t: "참복지리탕" },
-  { date: "2026-11-14", t: "제천 나들이" },
-  { date: "2026-11-16", t: "콩불" },
-  { date: "2026-11-20", t: "치킨 먹고 같이 공부" },
-  { date: "2026-11-22", t: "영화 「스크루지」" },
-  { date: "2026-11-29", t: "브레이킹 배드 함께 보기" },
-  { date: "2026-11-30", t: "일산 크리스마스 카페와 돈까스" },
-];
-// ===== 기록 끝 =====
+async function rpc(fn, args) {
+  const res = await fetch(`${API_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { apikey: API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify(args || {}),
+  });
+  if (!res.ok) throw new Error("server " + res.status);
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
 
 const store = {
   get(key, fallback) {
@@ -282,17 +330,110 @@ const store = {
   set(key, value) {
     try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
   },
+  del(key) {
+    try { localStorage.removeItem(key); } catch (e) {}
+  },
 };
 
-let customIdeas = store.get("date-custom", []);
-let doneList = store.get("date-done", []);
+const $ = (id) => document.getElementById(id);
+let code = null;
+let data = { name: "우리", pinned: "", story: [], done: [], ideas: [] };
 let activeCat = "all";
 let current = null;
 
-const $ = (id) => document.getElementById(id);
+function normCode(s) {
+  const hex = String(s || "").toUpperCase().replace(/[^0-9A-F]/g, "");
+  if (hex.length !== 12) return null;
+  return hex.slice(0, 4) + "-" + hex.slice(4, 8) + "-" + hex.slice(8, 12);
+}
 
-function allIdeas() { return BASE_IDEAS.concat(customIdeas); }
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
 
+function todayLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+function inviteLink(c) {
+  return location.origin + location.pathname + "?code=" + encodeURIComponent(c);
+}
+
+async function copyText(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg); }
+  catch (e) { window.prompt("복사해서 보내 주세요", text); }
+}
+
+// ===== 데이터 =====
+function customIdeas() { return data.ideas.map(i => ({ t: i.t, d: i.d || "우리가 직접 추가한 아이디어", c: i.c, id: i.id })); }
+function allIdeas() { return BASE_IDEAS.concat(customIdeas()); }
+function doneTitles() { return new Set(data.done.map(d => d.t)); }
+
+async function load(silent) {
+  try {
+    const res = await rpc("dice_get", { p_code: code });
+    if (!res) {
+      store.del("dice-code");
+      code = null;
+      showGate("이 코드의 커플 공간을 찾을 수 없어요. 코드를 다시 확인해 주세요.");
+      return;
+    }
+    data = res;
+    store.set("dice-cache", data);
+    renderAll();
+  } catch (e) {
+    const cached = store.get("dice-cache", null);
+    if (cached) { data = cached; renderAll(); }
+    if (!silent) toast("인터넷 연결을 확인해 주세요. 저장된 화면을 보여 드려요");
+  }
+}
+
+async function act(fn, args, okMsg) {
+  try {
+    const ok = await rpc(fn, Object.assign({ p_code: code }, args));
+    if (ok === false) { toast("저장하지 못했어요. 입력을 확인해 주세요"); return false; }
+    await load(true);
+    if (okMsg) toast(okMsg);
+    return true;
+  } catch (e) {
+    toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요");
+    return false;
+  }
+}
+
+// ===== 화면 전환 =====
+function showGate(msg) {
+  $("app").classList.add("hidden");
+  $("gate").classList.remove("hidden");
+  $("gateErr").textContent = msg || "";
+}
+
+function showApp() {
+  $("gate").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("myCode").textContent = code;
+}
+
+async function enter(c) {
+  code = c;
+  store.set("dice-code", c);
+  showApp();
+  const cached = store.get("dice-cache", null);
+  if (cached && cached.name !== undefined) { data = cached; renderAll(); }
+  await load(false);
+}
+
+// ===== 렌더링 =====
 function renderFilters() {
   const wrap = $("filters");
   wrap.innerHTML = "";
@@ -305,23 +446,19 @@ function renderFilters() {
     b.onclick = () => { activeCat = key; renderFilters(); };
     wrap.appendChild(b);
   }
-  const sel = $("newCat");
-  sel.innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+  $("newCat").innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
 }
 
 function pool() {
-  const doneTitles = new Set(allDone().map(d => d.t));
-  let list = allIdeas().filter(i => !doneTitles.has(i.t));
+  const dt = doneTitles();
+  let list = allIdeas().filter(i => !dt.has(i.t));
   if (activeCat !== "all") list = list.filter(i => i.c === activeCat);
   return list;
 }
 
-function escapeHtml(s) {
-  return s.replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
-}
-
 function draw() {
-  const list = pool().filter(i => !current || i.t !== current.t || pool().length === 1);
+  const all = pool();
+  const list = all.filter(i => !current || i.t !== current.t || all.length === 1);
   const card = $("card");
   if (list.length === 0) {
     current = null;
@@ -333,86 +470,186 @@ function draw() {
   card.classList.remove("flip"); void card.offsetWidth; card.classList.add("flip");
   setTimeout(() => {
     card.innerHTML = `
-      <span class="tag">${CATEGORIES[current.c]}</span>
+      <span class="tag">${CATEGORIES[current.c] || ""}</span>
       <h2>${escapeHtml(current.t)}</h2>
       <p>${escapeHtml(current.d || "")}</p>`;
   }, 200);
   $("redrawBtn").disabled = false; $("doneBtn").disabled = false;
 }
 
-function markDone() {
+async function markDone() {
   if (!current) return;
-  const today = new Date().toISOString().slice(0, 10);
-  doneList.unshift({ t: current.t, date: today });
-  store.set("date-done", doneList);
-  renderDone();
-  renderWish();
-  renderPool();
-  current = null;
-  $("card").innerHTML = `<div class="placeholder">기록 완료! 다음 데이트도 뽑아 볼까요?</div>`;
-  $("redrawBtn").disabled = true; $("doneBtn").disabled = true;
+  const t = current.t;
+  $("doneBtn").disabled = true;
+  const ok = await act("dice_add_done", { p_title: t, p_date: todayLocal() }, "기록했어요! 상대 폰에도 보여요");
+  if (ok) {
+    current = null;
+    $("card").innerHTML = `<div class="placeholder">기록 완료! 다음 데이트도 뽑아 볼까요?</div>`;
+    $("redrawBtn").disabled = true;
+  } else {
+    $("doneBtn").disabled = false;
+  }
 }
 
-function allDone() {
-  return CALENDAR_DONE.concat(doneList).slice().sort((a, b) => b.date.localeCompare(a.date));
+function renderPinned() {
+  $("pinnedText").textContent = data.pinned || "아직 비어 있어요. 꼭 함께 하고 싶은 한 가지를 적어 보세요";
 }
 
 function renderDone() {
   const ul = $("doneList");
-  const list = allDone();
-  if (list.length === 0) { ul.innerHTML = `<li class="empty" style="border:none;background:none;padding:0">아직 비어 있어요. 첫 기록을 남겨 보세요!</li>`; return; }
-  ul.innerHTML = list.map(d => `<li><span>${escapeHtml(d.t)}</span><span class="when">${d.date}</span></li>`).join("");
-}
-
-function renderWish() {
-  const doneTitles = new Set(allDone().map(d => d.t));
-  const items = allIdeas().filter(i => i.c === "wish");
-  $("wishList").innerHTML = items.map(i =>
-    `<li><span>${escapeHtml(i.t)}</span><span class="when">${doneTitles.has(i.t) ? "했어요 ✓" : "하고 싶어요"}</span></li>`
+  if (!data.done.length) { ul.innerHTML = `<li class="empty" style="border:none;background:none;padding:0">아직 비어 있어요. 첫 기록을 남겨 보세요!</li>`; return; }
+  ul.innerHTML = data.done.map(d =>
+    `<li><span>${escapeHtml(d.t)}</span><span class="right"><span class="when">${d.date}</span><button class="x" data-del-done="${d.id}" aria-label="기록 삭제">×</button></span></li>`
   ).join("");
 }
 
-$("drawBtn").onclick = draw;
-$("redrawBtn").onclick = draw;
-$("doneBtn").onclick = markDone;
-$("addForm").onsubmit = (e) => {
-  e.preventDefault();
-  const t = $("newTitle").value.trim();
-  if (!t) return;
-  customIdeas.push({ t, d: "우리가 직접 추가한 아이디어", c: $("newCat").value });
-  store.set("date-custom", customIdeas);
-  renderWish();
-  renderPool();
-  $("newTitle").value = "";
-  $("newTitle").placeholder = "추가됐어요! 또 있나요?";
-};
+function renderWish() {
+  const dt = doneTitles();
+  const items = customIdeas().filter(i => i.c === "wish");
+  if (!items.length) { $("wishList").innerHTML = `<li class="empty" style="border:none;background:none;padding:0">"우리가 고른 것" 분류로 아이디어를 추가해 보세요</li>`; return; }
+  $("wishList").innerHTML = items.map(i =>
+    `<li><span>${escapeHtml(i.t)}</span><span class="right"><span class="when">${dt.has(i.t) ? "했어요 ✓" : "하고 싶어요"}</span><button class="x" data-del-idea="${i.id}" aria-label="아이디어 삭제">×</button></span></li>`
+  ).join("");
+}
 
 function renderPool() {
-  const doneTitles = new Set(allDone().map(d => d.t));
+  const dt = doneTitles();
   const ideas = allIdeas();
-  const left = ideas.filter(i => !doneTitles.has(i.t)).length;
+  const left = ideas.filter(i => !dt.has(i.t)).length;
   $("poolCount").textContent = `(남은 후보 ${left}개 / 전체 ${ideas.length}개)`;
   $("poolList").innerHTML = Object.entries(CATEGORIES).map(([k, label]) => {
     const items = ideas.filter(i => i.c === k);
     if (!items.length) return "";
     return `<h4>${label}</h4><ul class="list">` + items.map(i => {
-      const done = doneTitles.has(i.t);
-      return `<li class="${done ? "gone" : ""}"><span>${escapeHtml(i.t)}</span><span class="when">${done ? "했어요 ✓" : ""}</span></li>`;
+      const done = dt.has(i.t);
+      const del = i.id ? `<button class="x" data-del-idea="${i.id}" aria-label="아이디어 삭제">×</button>` : "";
+      return `<li class="${done ? "gone" : ""}"><span>${escapeHtml(i.t)}</span><span class="right"><span class="when">${done ? "했어요 ✓" : ""}</span>${del}</span></li>`;
     }).join("") + `</ul>`;
   }).join("");
 }
 
 function renderTimeline() {
-  $("timeline").innerHTML = STORY.map(x =>
-    `<li class="${x.big ? "big" : ""}"><span class="d">${x.date}</span>${x.big ? "<b>" + escapeHtml(x.t) + "</b>" : escapeHtml(x.t)}</li>`
+  if (!data.story.length) { $("timeline").innerHTML = `<li><span class="d">언젠가</span>우리의 첫 장면을 적어 보세요</li>`; return; }
+  $("timeline").innerHTML = data.story.map(x =>
+    `<li class="${x.big ? "big" : ""}"><span class="d">${escapeHtml(x.date)} <button class="x" data-del-story="${x.id}" aria-label="연대기 삭제">×</button></span>${x.big ? "<b>" + escapeHtml(x.t) + "</b>" : escapeHtml(x.t)}</li>`
   ).join("");
 }
 
+function renderAll() {
+  renderPinned();
+  renderDone();
+  renderWish();
+  renderPool();
+  renderTimeline();
+}
+
+// ===== 이벤트 =====
+$("drawBtn").onclick = draw;
+$("redrawBtn").onclick = draw;
+$("doneBtn").onclick = markDone;
+
+$("addForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const t = $("newTitle").value.trim();
+  if (!t) return;
+  if (await act("dice_add_idea", { p_title: t, p_descr: "우리가 직접 추가한 아이디어", p_cat: $("newCat").value }, "추가했어요!")) {
+    $("newTitle").value = "";
+  }
+};
+
+$("doneForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const t = $("doneTitle").value.trim();
+  const d = $("doneDate").value;
+  if (!t || !d) return;
+  if (await act("dice_add_done", { p_title: t, p_date: d }, "기록했어요!")) {
+    $("doneTitle").value = "";
+  }
+};
+
+$("storyForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const t = $("storyTitle").value.trim();
+  if (!t) return;
+  if (await act("dice_add_story", { p_date_label: $("storyDate").value.trim(), p_title: t, p_big: $("storyBig").checked }, "연대기에 더했어요")) {
+    $("storyTitle").value = ""; $("storyDate").value = ""; $("storyBig").checked = false;
+  }
+};
+
+$("pinEditBtn").onclick = () => {
+  $("pinInput").value = data.pinned || "";
+  $("pinForm").classList.toggle("hidden");
+  $("pinInput").focus();
+};
+$("pinForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (await act("dice_set_pinned", { p_text: $("pinInput").value.trim() }, "고정 미션을 바꿨어요")) {
+    $("pinForm").classList.add("hidden");
+  }
+};
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button.x");
+  if (!b) return;
+  if (b.dataset.delDone && confirm("이 기록을 지울까요? 상대 폰에서도 지워져요")) {
+    await act("dice_delete_done", { p_done_id: Number(b.dataset.delDone) }, "지웠어요");
+  } else if (b.dataset.delIdea && confirm("이 아이디어를 지울까요?")) {
+    await act("dice_delete_idea", { p_idea_id: Number(b.dataset.delIdea) }, "지웠어요");
+  } else if (b.dataset.delStory && confirm("연대기에서 이 줄을 지울까요?")) {
+    await act("dice_delete_story", { p_story_id: Number(b.dataset.delStory) }, "지웠어요");
+  }
+});
+
+$("createBtn").onclick = async () => {
+  $("createBtn").disabled = true;
+  try {
+    const c = await rpc("dice_create_couple", { p_name: "우리" });
+    $("newCode").textContent = c;
+    $("newWrap").classList.add("hidden");
+    $("createdWrap").classList.remove("hidden");
+    $("enterBtn").onclick = () => enter(c);
+    $("copyInviteBtn").onclick = () => copyText(inviteLink(c), "초대 링크를 복사했어요");
+  } catch (e) {
+    $("gateErr").textContent = "공간을 만들지 못했어요. 인터넷 연결을 확인해 주세요.";
+    $("createBtn").disabled = false;
+  }
+};
+
+$("joinForm").onsubmit = (e) => {
+  e.preventDefault();
+  const c = normCode($("joinCode").value);
+  if (!c) { $("gateErr").textContent = "코드는 숫자와 A~F 알파벳 12자리예요. 다시 확인해 주세요."; return; }
+  enter(c);
+};
+
+$("barInvite").onclick = () => copyText(inviteLink(code), "초대 링크를 복사했어요");
+$("barRefresh").onclick = () => load(false).then(() => toast("최신 기록을 불러왔어요"));
+$("barLeave").onclick = () => {
+  if (!confirm("이 폰에서 나갈까요? 기록은 그대로 남고, 코드로 다시 들어올 수 있어요.")) return;
+  store.del("dice-code"); store.del("dice-cache");
+  code = null;
+  showGate("");
+};
+
+// 앱을 다시 열면 상대가 바꾼 내용을 불러온다
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && code) load(true);
+});
+
+// ===== 시작 =====
 renderFilters();
-renderTimeline();
-renderDone();
-renderWish();
-renderPool();
+(function start() {
+  const params = new URLSearchParams(location.search);
+  const fromUrl = normCode(params.get("code"));
+  if (fromUrl) {
+    history.replaceState(null, "", location.pathname);
+    enter(fromUrl);
+    return;
+  }
+  const saved = normCode(store.get("dice-code", null));
+  if (saved) enter(saved);
+  else showGate("");
+})();
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
