@@ -125,6 +125,16 @@
   .sub summary { cursor: pointer; color: var(--muted); font-size: 13px; }
   .sub form { margin-top: 10px; flex-wrap: wrap; }
   .pinned .edit { float: right; background: none; border: 1px solid #5a4f48; color: #cbbfb4; border-radius: 999px; font-size: 11px; padding: 3px 10px; cursor: pointer; }
+  .done-item { display: block !important; }
+  .done-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .thumbs { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; cursor: pointer; background: var(--accent-soft); }
+  .cam { border: 1px dashed var(--line); background: none; border-radius: 8px; width: 56px; height: 56px; font-size: 18px; cursor: pointer; color: var(--muted); }
+  .cam.small { width: auto; height: auto; border: none; font-size: 15px; padding: 0 2px; }
+  .lightbox { position: fixed; inset: 0; background: rgba(20,16,14,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 20; padding: 20px; }
+  .lightbox img { max-width: 100%; max-height: 78vh; border-radius: 12px; }
+  .lightbox .lb-actions { display: flex; gap: 10px; }
+  .lightbox button { border: 1px solid #5a4f48; background: none; color: #fff; border-radius: 999px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
   .toast.show { opacity: .95; }
 </style>
@@ -249,6 +259,14 @@
   </div>
 </main>
 <div class="toast" id="toast"></div>
+<input type="file" id="photoInput" accept="image/*" multiple class="hidden">
+<div class="lightbox hidden" id="lightbox">
+  <img id="lbImg" alt="데이트 사진">
+  <div class="lb-actions">
+    <button id="lbDelete">이 사진 지우기</button>
+    <button id="lbClose">닫기</button>
+  </div>
+</div>
 
 <script>
 const CATEGORIES = {
@@ -322,6 +340,17 @@ async function rpc(fn, args) {
   return text ? JSON.parse(text) : null;
 }
 
+async function photoApi(action, args) {
+  const res = await fetch(`${API_URL}/functions/v1/dice-photos`, {
+    method: "POST",
+    headers: { apikey: API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({ action, code }, args || {})),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || "photo " + res.status);
+  return out;
+}
+
 const store = {
   get(key, fallback) {
     try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
@@ -339,6 +368,9 @@ const $ = (id) => document.getElementById(id);
 let code = null;
 let data = { name: "우리", pinned: "", story: [], done: [], ideas: [] };
 let activeCat = "all";
+let photos = {};
+let photoTarget = null;
+let lbPhoto = null;
 let current = null;
 
 function normCode(s) {
@@ -391,6 +423,7 @@ async function load(silent) {
     data = res;
     store.set("dice-cache", data);
     renderAll();
+    loadPhotos();
   } catch (e) {
     const cached = store.get("dice-cache", null);
     if (cached) { data = cached; renderAll(); }
@@ -498,9 +531,13 @@ function renderPinned() {
 function renderDone() {
   const ul = $("doneList");
   if (!data.done.length) { ul.innerHTML = `<li class="empty" style="border:none;background:none;padding:0">아직 비어 있어요. 첫 기록을 남겨 보세요!</li>`; return; }
-  ul.innerHTML = data.done.map(d =>
-    `<li><span>${escapeHtml(d.t)}</span><span class="right"><span class="when">${d.date}</span><button class="x" data-del-done="${d.id}" aria-label="기록 삭제">×</button></span></li>`
-  ).join("");
+  ul.innerHTML = data.done.map(d => {
+    const ps = photos[d.id] || [];
+    const thumbs = ps.map(p => `<img src="${p.url}" alt="" loading="lazy" data-photo="${p.id}" data-done="${d.id}">`).join("");
+    const cam = ps.length < 3 ? `<button class="cam${ps.length ? "" : " small"}" data-add-photo="${d.id}" aria-label="사진 추가">📷</button>` : "";
+    return `<li class="done-item"><div class="done-row"><span>${escapeHtml(d.t)}</span><span class="right"><span class="when">${d.date}</span>${ps.length ? "" : cam}<button class="x" data-del-done="${d.id}" aria-label="기록 삭제">×</button></span></div>` +
+      (ps.length ? `<div class="thumbs">${thumbs}${cam}</div>` : "") + `</li>`;
+  }).join("");
 }
 
 function renderWish() {
@@ -542,6 +579,79 @@ function renderAll() {
   renderPool();
   renderTimeline();
 }
+
+// ===== 사진 =====
+async function loadPhotos() {
+  try {
+    const out = await photoApi("list");
+    photos = out.photos || {};
+    renderDone();
+  } catch (e) {}
+}
+
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode")); };
+    img.src = url;
+  });
+}
+
+// 폰 사진을 긴 변 1280px, JPEG로 줄여서 올린다 (장당 약 200~400KB)
+async function compress(file) {
+  const img = await loadImage(file);
+  const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+  return await new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error("encode")), "image/jpeg", 0.8));
+}
+
+async function uploadPhotos(doneId, files) {
+  const room = 3 - (photos[doneId] || []).length;
+  const list = Array.from(files).slice(0, Math.max(0, room));
+  if (!list.length) { toast("사진은 기록마다 3장까지예요"); return; }
+  if (files.length > list.length) toast(`3장까지라 ${list.length}장만 올릴게요`);
+  let ok = 0;
+  for (const f of list) {
+    try {
+      toast(`사진 올리는 중… (${ok + 1}/${list.length})`);
+      const blob = await compress(f);
+      const { path, signedUrl } = await photoApi("upload_url", { done_id: doneId });
+      const put = await fetch(signedUrl, { method: "PUT", headers: { "Content-Type": "image/jpeg", "x-upsert": "false" }, body: blob });
+      if (!put.ok) throw new Error("upload " + put.status);
+      await photoApi("confirm", { done_id: doneId, path });
+      ok++;
+    } catch (e) {
+      toast(e.message === "decode" ? "이 사진 형식은 열 수 없어요. 다른 사진으로 해 주세요" : "사진을 올리지 못했어요. 잠시 후 다시 해 주세요");
+    }
+  }
+  await loadPhotos();
+  if (ok) toast(`사진 ${ok}장을 올렸어요`);
+}
+
+document.addEventListener("click", (e) => {
+  const add = e.target.closest("[data-add-photo]");
+  if (add) { photoTarget = Number(add.dataset.addPhoto); $("photoInput").value = ""; $("photoInput").click(); return; }
+  const img = e.target.closest("img[data-photo]");
+  if (img) {
+    lbPhoto = Number(img.dataset.photo);
+    $("lbImg").src = img.src;
+    $("lightbox").classList.remove("hidden");
+  }
+});
+$("photoInput").onchange = () => { if (photoTarget && $("photoInput").files.length) uploadPhotos(photoTarget, $("photoInput").files); };
+$("lbClose").onclick = () => { $("lightbox").classList.add("hidden"); lbPhoto = null; };
+$("lightbox").onclick = (e) => { if (e.target.id === "lightbox") $("lbClose").onclick(); };
+$("lbDelete").onclick = async () => {
+  if (!lbPhoto || !confirm("이 사진을 지울까요? 상대 폰에서도 지워져요")) return;
+  try { await photoApi("delete", { photo_id: lbPhoto }); toast("사진을 지웠어요"); } catch (e) { toast("지우지 못했어요"); }
+  $("lbClose").onclick();
+  await loadPhotos();
+};
 
 // ===== 이벤트 =====
 $("drawBtn").onclick = draw;
@@ -592,7 +702,9 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("button.x");
   if (!b) return;
   if (b.dataset.delDone && confirm("이 기록을 지울까요? 상대 폰에서도 지워져요")) {
-    await act("dice_delete_done", { p_done_id: Number(b.dataset.delDone) }, "지웠어요");
+    const id = Number(b.dataset.delDone);
+    if ((photos[id] || []).length) { try { await photoApi("delete", { done_id: id }); } catch (err) {} }
+    await act("dice_delete_done", { p_done_id: id }, "지웠어요");
   } else if (b.dataset.delIdea && confirm("이 아이디어를 지울까요?")) {
     await act("dice_delete_idea", { p_idea_id: Number(b.dataset.delIdea) }, "지웠어요");
   } else if (b.dataset.delStory && confirm("연대기에서 이 줄을 지울까요?")) {
