@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#e0584a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="주사위 영감">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>재미있는 주사위 영감 — 데이트 아이디어 뽑기</title>
+<style>
+  :root {
+    --bg: #fbf6ef;
+    --ink: #2b2420;
+    --muted: #8a7d72;
+    --card: #ffffff;
+    --accent: #e0584a;
+    --accent-soft: #fde4df;
+    --line: #eadfd3;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+  }
+  main { width: 100%; max-width: 520px; padding: 40px 20px 60px; }
+  header { text-align: center; margin-bottom: 28px; }
+  header h1 { font-size: 28px; margin: 0 0 6px; letter-spacing: -0.5px; }
+  header p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 24px; }
+  .chip {
+    border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    padding: 8px 14px; border-radius: 999px; font-size: 14px; cursor: pointer;
+    transition: all .15s ease;
+  }
+  .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  .stage { perspective: 1000px; margin-bottom: 20px; }
+  .card {
+    background: var(--card); border-radius: 22px; padding: 34px 28px; min-height: 240px;
+    box-shadow: 0 10px 30px rgba(43,36,32,.08); border: 1px solid var(--line);
+    display: flex; flex-direction: column; justify-content: center; text-align: center;
+    transition: transform .5s ease;
+  }
+  .card.flip { transform: rotateY(360deg); }
+  .card .tag { display: inline-block; align-self: center; background: var(--accent-soft); color: var(--accent);
+    font-size: 13px; font-weight: 600; padding: 4px 12px; border-radius: 999px; margin-bottom: 14px; }
+  .card h2 { font-size: 23px; margin: 0 0 12px; line-height: 1.4; letter-spacing: -0.3px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.6; }
+  .card .placeholder { color: var(--muted); font-size: 16px; }
+
+  .draw {
+    width: 100%; border: none; background: var(--accent); color: #fff; font-size: 18px; font-weight: 700;
+    padding: 16px; border-radius: 16px; cursor: pointer; transition: transform .1s ease, filter .15s;
+  }
+  .draw:hover { filter: brightness(1.05); }
+  .draw:active { transform: scale(.98); }
+
+  .actions { display: flex; gap: 8px; margin-top: 10px; }
+  .actions button {
+    flex: 1; border: 1px solid var(--line); background: var(--card); color: var(--ink);
+    padding: 12px; border-radius: 12px; font-size: 14px; cursor: pointer;
+  }
+  .actions button:disabled { opacity: .4; cursor: default; }
+
+  section { margin-top: 36px; }
+  section h3 { font-size: 16px; margin: 0 0 12px; }
+  .pinned { background: var(--ink); color: #fff; border-radius: 16px; padding: 18px 20px; }
+  .pinned small { color: #cbbfb4; display: block; margin-bottom: 4px; }
+
+  .list { list-style: none; padding: 0; margin: 0; }
+  .list li { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 12px 14px; margin-bottom: 8px; font-size: 14px; display: flex; justify-content: space-between; gap: 10px; }
+  .list li span.when { color: var(--muted); white-space: nowrap; }
+  .empty { color: var(--muted); font-size: 14px; }
+
+  form { display: flex; gap: 8px; }
+  form input, form select {
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 14px; background: var(--card);
+  }
+  form input { flex: 1; min-width: 0; }
+  form button { border: none; background: var(--ink); color: #fff; border-radius: 12px; padding: 0 16px; cursor: pointer; }
+  .timeline { list-style: none; margin: 0; padding: 0 0 0 18px; border-left: 2px solid var(--accent-soft); }
+  .timeline li { position: relative; padding: 0 0 14px 6px; font-size: 14px; }
+  .timeline li::before { content: ""; position: absolute; left: -25px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent-soft); border: 2px solid var(--accent); }
+  .timeline li.big::before { background: var(--accent); }
+  .timeline .d { color: var(--muted); font-size: 12px; display: block; }
+  .timeline li.big b { color: var(--accent); }
+  .pool summary { cursor: pointer; font-size: 16px; font-weight: 700; list-style: none; }
+  .pool summary::-webkit-details-marker { display: none; }
+  .pool summary::after { content: " ▾"; color: var(--muted); }
+  .pool[open] summary::after { content: " ▴"; }
+  .pool #poolCount { color: var(--muted); font-weight: 400; font-size: 14px; }
+  .pool h4 { font-size: 14px; margin: 16px 0 8px; color: var(--accent); }
+  .pool .list li.gone span:first-child { text-decoration: line-through; color: var(--muted); }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 48px; }
+  .hidden { display: none !important; }
+  .gate { background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 28px 24px; text-align: center; }
+  .gate h2 { font-size: 20px; margin: 0 0 8px; }
+  .gate p { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0 0 18px; }
+  .gate .row { display: flex; gap: 8px; margin-bottom: 10px; }
+  .gate input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 15px; background: var(--card); }
+  .gate .or { color: var(--muted); font-size: 13px; margin: 14px 0; }
+  .btn { border: none; background: var(--ink); color: #fff; border-radius: 12px; padding: 12px 16px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+  .btn.accent { background: var(--accent); }
+  .btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+  .codebox { font-family: ui-monospace, Menlo, monospace; font-size: 24px; letter-spacing: 2px; background: var(--accent-soft); color: var(--accent); border-radius: 12px; padding: 14px; margin: 12px 0; font-weight: 700; }
+  .err { color: #c0392b; font-size: 13px; min-height: 18px; margin-top: 6px; }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-bottom: 18px; flex-wrap: wrap; }
+  .bar .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .bar button { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 12px; font-size: 12px; cursor: pointer; }
+  .x { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 15px; padding: 0 2px; line-height: 1; }
+  .list li .right { display: flex; gap: 8px; align-items: center; }
+  .sub { margin-top: 10px; }
+  .sub summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .sub form { margin-top: 10px; flex-wrap: wrap; }
+  .pinned .edit { float: right; background: none; border: 1px solid #5a4f48; color: #cbbfb4; border-radius: 999px; font-size: 11px; padding: 3px 10px; cursor: pointer; }
+  .done-item { display: block !important; }
+  .done-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
+  .thumbs { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .thumbs img { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; cursor: pointer; background: var(--accent-soft); }
+  .cam { border: 1px dashed var(--line); background: none; border-radius: 8px; width: 56px; height: 56px; font-size: 18px; cursor: pointer; color: var(--muted); }
+  .cam.small { width: auto; height: auto; border: none; font-size: 15px; padding: 0 2px; }
+  .lightbox { position: fixed; inset: 0; background: rgba(20,16,14,.92); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 20; padding: 20px; }
+  .lightbox img { max-width: 100%; max-height: 78vh; border-radius: 12px; }
+  .lightbox .lb-actions { display: flex; gap: 10px; }
+  .lightbox button { border: 1px solid #5a4f48; background: none; color: #fff; border-radius: 999px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: .95; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>재미있는 주사위 영감 🎲</h1>
+    <p>오늘의 작은 모험</p>
+  </header>
+
+  <!-- 시작 화면: 커플 공간 만들기 / 코드로 들어가기 -->
+  <div id="gate" class="gate hidden">
+    <h2>우리 둘만의 주사위 공간</h2>
+    <p>한 사람이 공간을 만들고, 받은 커플 코드를 상대에게 보내 주세요.<br>같은 코드로 들어오면 두 폰에 기록이 함께 보여요.</p>
+    <div id="newWrap">
+      <button class="btn accent" id="createBtn" style="width:100%">새 커플 공간 만들기</button>
+    </div>
+    <div id="createdWrap" class="hidden">
+      <p style="margin:0">우리 커플 코드예요. 상대에게 보내 주세요.</p>
+      <div class="codebox" id="newCode"></div>
+      <div class="row">
+        <button class="btn ghost" id="copyInviteBtn" style="flex:1">초대 링크 복사</button>
+        <button class="btn accent" id="enterBtn" style="flex:1">시작하기</button>
+      </div>
+    </div>
+    <div class="or">또는 받은 코드로 들어가기</div>
+    <form class="row" id="joinForm">
+      <input id="joinCode" placeholder="예: 8F2A-11C0-9B3D" autocomplete="off" autocapitalize="characters">
+      <button class="btn" type="submit">들어가기</button>
+    </form>
+    <div class="err" id="gateErr"></div>
+    <p style="margin:14px 0 0;font-size:12px"><a href="privacy.html" style="color:var(--muted)">개인정보 처리방침</a></p>
+  </div>
+
+  <!-- 본 화면 -->
+  <div id="app" class="hidden">
+    <div class="bar">
+      <span>우리 코드 <b id="myCode"></b></span>
+      <span class="chips">
+        <button id="barInvite">초대 링크 복사</button>
+        <button id="barRefresh">새로고침</button>
+        <button id="barLeave">나가기</button>
+      </span>
+    </div>
+
+    <div class="filters" id="filters"></div>
+
+    <div class="stage">
+      <div class="card" id="card">
+        <div class="placeholder">버튼을 눌러 오늘의 데이트를 뽑아 보세요</div>
+      </div>
+    </div>
+
+    <button class="draw" id="drawBtn">데이트 뽑기</button>
+    <div class="actions">
+      <button id="redrawBtn" disabled>다른 거!</button>
+      <button id="doneBtn" disabled>이거 했어요 ✓</button>
+    </div>
+
+    <section>
+      <h3>📌 언젠가 꼭</h3>
+      <div class="pinned">
+        <button class="edit" id="pinEditBtn">수정</button>
+        <small>고정 미션</small>
+        <span id="pinnedText"></span>
+      </div>
+      <form id="pinForm" class="hidden" style="margin-top:8px">
+        <input id="pinInput" maxlength="200" placeholder="꼭 함께 하고 싶은 한 가지">
+        <button type="submit">저장</button>
+      </form>
+    </section>
+
+    <section>
+      <details class="pool">
+        <summary>🎲 뽑기 상자 들여다보기 <span id="poolCount"></span></summary>
+        <div id="poolList"></div>
+      </details>
+    </section>
+
+    <section>
+      <h3>💝 우리가 고른 데이트</h3>
+      <ul class="list" id="wishList"></ul>
+    </section>
+
+    <section>
+      <h3>➕ 아이디어 추가하기</h3>
+      <form id="addForm">
+        <input id="newTitle" placeholder="예: 한강에서 연날리기" maxlength="100" required>
+        <select id="newCat"></select>
+        <button type="submit">추가</button>
+      </form>
+    </section>
+
+    <section>
+      <h3>✅ 우리가 한 것들</h3>
+      <ul class="list" id="doneList"></ul>
+      <details class="sub">
+        <summary>지난 데이트 직접 기록하기</summary>
+        <form id="doneForm">
+          <input id="doneDate" type="date" required>
+          <input id="doneTitle" placeholder="예: 성수동 팝업 구경" maxlength="100" required>
+          <button type="submit">기록</button>
+        </form>
+      </details>
+    </section>
+
+    <section>
+      <h3>🌱 우리의 시작</h3>
+      <ol class="timeline" id="timeline"></ol>
+      <details class="sub">
+        <summary>연대기에 한 줄 더하기</summary>
+        <form id="storyForm">
+          <input id="storyDate" placeholder="2026.05.29" maxlength="20" style="max-width:120px">
+          <input id="storyTitle" placeholder="처음 만난 날" maxlength="100" required>
+          <label style="font-size:13px;display:flex;align-items:center;gap:4px"><input type="checkbox" id="storyBig">강조</label>
+          <button type="submit">추가</button>
+        </form>
+      </details>
+    </section>
+
+    <section>
+      <details class="sub">
+        <summary>⚙️ 설정</summary>
+        <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+          <a href="privacy.html" style="color:var(--ink);font-size:14px">개인정보 처리방침</a>
+          <button class="btn ghost" id="deleteSpaceBtn" style="color:#c0392b">우리 공간 완전히 삭제하기</button>
+          <small style="color:var(--muted);line-height:1.5">기록, 아이디어, 연대기, 사진이 모두 지워지고 되돌릴 수 없어요. 두 사람 폰 모두에서 사라져요.</small>
+        </div>
+      </details>
+    </section>
+
+    <footer>우리 둘의 기록은 커플 코드로 함께 저장돼요</footer>
+  </div>
+</main>
+<div class="toast" id="toast"></div>
+<input type="file" id="photoInput" accept="image/*" multiple class="hidden">
+<div class="lightbox hidden" id="lightbox">
+  <img id="lbImg" alt="데이트 사진">
+  <div class="lb-actions">
+    <button id="lbDelete">이 사진 지우기</button>
+    <button id="lbClose">닫기</button>
+  </div>
+</div>
+
+<script>
+const CATEGORIES = {
+  wish:    "우리가 고른 것",
+  inspire: "영감 충전",
+  taste:   "취향 저격",
+  product: "생산적인 하루",
+  active:  "몸 쓰기",
+  first:   "처음 해 보기",
+  season:  "계절 한정",
+  indoor:  "비 오는 날",
+  cheap:   "만 원의 행복",
+};
+
+const BASE_IDEAS = [
+  { t: "전시 보고 감상 한 줄씩 교환하기", d: "관람 후 각자 가장 오래 본 작품과 이유를 한 줄로 써서 바꿔 읽기", c: "inspire" },
+  { t: "독립서점 투어, 서로에게 책 한 권 골라 주기", d: "포장지째 건네고 다음 데이트 때 서로 감상 나누기", c: "inspire" },
+  { t: "천문대에서 별 보기", d: "도시 불빛 밖에서 보는 별은 생각보다 많음", c: "inspire" },
+  { t: "건축 산책: 한 동네의 이름난 건물 돌아보기", d: "건물마다 사진 한 장, 마음에 드는 이유 한 마디", c: "inspire" },
+  { t: "라이브 재즈바", d: "앉아만 있는 게 아니라 음악에 몸을 맡기는 게 포인트", c: "inspire" },
+  { t: "식물원 온실에서 한겨울 열대 탐험", d: "밖은 영하, 안은 정글. 외투 벗는 순간 계절 순간이동 완료", c: "inspire" },
+  { t: "연말 클래식 공연, 무대 뒤 합창석에서 보기", d: "지휘자 표정까지 정면으로 보이는 자리. 박수 타이밍은 옆 사람 따라 하기", c: "inspire" },
+  { t: "한강 하구 겨울 철새 탐조", d: "쌍안경 하나 나눠 들고 새 이름 맞히기. 다 오리라고 우기기 금지", c: "inspire" },
+  { t: "현대무용 공연 보고 동작 하나 따라 해 보기", d: "이해 안 되는 게 정상. 귀갓길 횡단보도 앞에서 한 동작 재현하면 성공", c: "inspire" },
+  { t: "파스타 쿠킹 클래스", d: "생면부터 직접 뽑아서 이탈리아 한 접시 완성하기", c: "taste" },
+  { t: "주말 아침 사우나 데이트", d: "개운하게 몸 풀고 식혜와 맥반석 계란으로 마무리", c: "taste" },
+  { t: "플리마켓에서 특이한 물건 하나씩 사 주기", d: "예산 만 원, 상대가 절대 예상 못 할 물건 고르기", c: "taste" },
+  { t: "봄바람 부는 언덕 산책", d: "바람 좋은 날 골라서 전망 좋은 언덕까지 걷기. 칼바람 부는 날은 패스", c: "taste" },
+  { t: "그릭요거트 만들기", d: "직접 만든 요거트에 과일 토핑 올려 다음 날 아침까지 즐기기", c: "taste" },
+  { t: "치즈·살라미 직접 골라 이탈리안 플래터 만들기", d: "식재료 코너에서 각자 하나씩 모험 픽. 실패작도 와인 한 모금이면 용서", c: "taste" },
+  { t: "법원 공개 재판 방청하기", d: "평일 낮, 신분증 챙겨 조용히 입장. 판결은 판사님이, 사람 관찰과 감상평은 둘이", c: "taste" },
+  { t: "공항 출국장 구경하며 다음 여행지 정하기", d: "캐리어 든 사람들 행선지 맞히기. 비행기는 안 타도 설렘은 탑승 완료", c: "taste" },
+  { t: "티라미수 만들기 대결: 마스카르포네 vs 요구르트", d: "정통파와 요구르트파의 한판 승부. 심판은 숟가락", c: "taste" },
+  { t: "목공 원데이 클래스로 생활용품 만들기", d: "도마나 선반처럼 집에서 매일 쓸 물건 하나 완성하기", c: "product" },
+  { t: "플로깅 데이트", d: "공원을 달리거나 걸으면서 쓰레기 줍기. 운동과 선행을 한 번에", c: "product" },
+  { t: "유기견 보호소 산책 봉사", d: "사전 신청 필수. 강아지들과 같이 걷는 하루", c: "product" },
+  { t: "둘만의 미니 잡지 만들기", d: "그동안 데이트 사진과 글로 한 권짜리 진(zine) 제작하기", c: "product" },
+  { t: "한 달 목표 세우고 같이 공부·작업하기", d: "각자 할 일 정하고 집중 시간 뒤에 맛있는 걸로 보상", c: "product" },
+  { t: "연탄 나눔 봉사", d: "앞치마에 까만 손자국은 훈장. 겨울 운동량은 헬스장 한 달 치", c: "product" },
+  { t: "같이 헌혈하고 든든한 한 끼", d: "팔 한 번 걷어 누군가를 돕는 하루. 끝나면 고기는 의무 사항", c: "product" },
+  { t: "심폐소생술 교육 같이 받기", d: "마네킹 상대로 가슴 압박 30회. 언젠가 누군가의 하루를 구할 기술", c: "product" },
+  { t: "무료급식소 배식 봉사", d: "사전 신청 후 앞치마 장착. 국자 실력은 현장에서 늘어요", c: "product" },
+  { t: "클라이밍 체험 수업 같이 듣기", d: "누가 더 높이 가나 내기. 진 사람이 저녁 메뉴 양보", c: "active" },
+  { t: "탱고 원데이 클래스", d: "발을 밟아도 웃으면서 넘어가기가 규칙", c: "first" },
+  { t: "둘이 처음 해 보는 것 다섯 가지 미션", d: "하루 안에 다섯 개 다 해내면 성공", c: "first" },
+  { t: "새벽 수산시장 구경 후 해장국", d: "일찍 일어난 사람이 이기는 데이트", c: "first" },
+  { t: "한강 따릉이 라이딩", d: "반포에서 시작해 원하는 다리까지. 편의점 라면으로 마무리", c: "active" },
+  { t: "서울 성곽길 한 구간 완주", d: "낙산 구간은 야경까지 챙길 수 있어요", c: "active" },
+  { t: "도자기 원데이 클래스", d: "서로의 컵을 만들어 주기. 완성품은 몇 주 뒤에 도착", c: "first" },
+  { t: "방탈출 카페 도전", d: "공포 테마는 합의 후에", c: "indoor" },
+  { t: "보드게임 카페에서 처음 보는 게임 3개", d: "룰 설명서 읽는 것도 데이트의 일부", c: "indoor" },
+  { t: "한 동네 골목만 걷는 '골목 탐험'", d: "지도 앱 금지. 마음에 드는 골목으로만 꺾기", c: "cheap" },
+  { t: "시장에서 만 원으로 저녁 장보기 대결", d: "각자 5천 원씩, 합쳐서 한 상 차리기", c: "cheap" },
+  { t: "필름 카메라 하나로 서로 찍어 주기", d: "현상할 때까지 결과는 비밀", c: "cheap" },
+  { t: "겨울 야외 스케이트장", d: "넘어지는 사람이 핫초코 사기", c: "season" },
+  { t: "크리스마스 마켓 구경", d: "서로에게 만 원 이하 선물 하나씩 몰래 사기", c: "season" },
+  { t: "벚꽃 대신 새벽 야경 드라이브", d: "인파 없는 시간대를 노리는 게 포인트", c: "season" },
+  { t: "실내 서핑 또는 트램펄린 파크", d: "다음 날 근육통은 덤", c: "indoor" },
+  { t: "쿠킹 클래스에서 낯선 나라 요리", d: "평소에 절대 안 먹던 나라로 고르기", c: "first" },
+  { t: "북한산 야간 산행 (짧은 코스)", d: "헤드랜턴 챙기고, 정상보다 야경이 목표", c: "active" },
+  { t: "무작위 버스 타고 종점까지", d: "내려서 처음 보이는 식당에서 밥 먹기", c: "cheap" },
+  { t: "VR 체험관", d: "현실에서 못 하는 모험을 같이", c: "indoor" },
+];
+
+// ===== 서버 연결 (Supabase, 커플 코드 방식) =====
+const API_URL = "https://itlbgytwzcuvpbekyfiz.supabase.co";
+const API_KEY = "sb_publishable_J8uSbXrY-PW20AEwlx4GMg_coiiZEHB";
+
+async function rpc(fn, args) {
+  const res = await fetch(`${API_URL}/rest/v1/rpc/${fn}`, {
+    method: "POST",
+    headers: { apikey: API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify(args || {}),
+  });
+  if (!res.ok) throw new Error("server " + res.status);
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+
+async function photoApi(action, args) {
+  const res = await fetch(`${API_URL}/functions/v1/dice-photos`, {
+    method: "POST",
+    headers: { apikey: API_KEY, "Content-Type": "application/json" },
+    body: JSON.stringify(Object.assign({ action, code }, args || {})),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || "photo " + res.status);
+  return out;
+}
+
+const store = {
+  get(key, fallback) {
+    try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+    catch (e) { return fallback; }
+  },
+  set(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+  },
+  del(key) {
+    try { localStorage.removeItem(key); } catch (e) {}
+  },
+};
+
+const $ = (id) => document.getElementById(id);
+let code = null;
+let data = { name: "우리", pinned: "", story: [], done: [], ideas: [] };
+let activeCat = "all";
+let photos = {};
+let photoTarget = null;
+let lbPhoto = null;
+let current = null;
+
+function normCode(s) {
+  const hex = String(s || "").toUpperCase().replace(/[^0-9A-F]/g, "");
+  if (hex.length !== 12) return null;
+  return hex.slice(0, 4) + "-" + hex.slice(4, 8) + "-" + hex.slice(8, 12);
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+
+function todayLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 2200);
+}
+
+function inviteLink(c) {
+  return location.origin + location.pathname + "?code=" + encodeURIComponent(c);
+}
+
+async function copyText(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg); }
+  catch (e) { window.prompt("복사해서 보내 주세요", text); }
+}
+
+// ===== 데이터 =====
+function customIdeas() { return data.ideas.map(i => ({ t: i.t, d: i.d || "우리가 직접 추가한 아이디어", c: i.c, id: i.id })); }
+function allIdeas() { return BASE_IDEAS.concat(customIdeas()); }
+function doneTitles() { return new Set(data.done.map(d => d.t)); }
+
+async function load(silent) {
+  try {
+    const res = await rpc("dice_get", { p_code: code });
+    if (!res) {
+      store.del("dice-code");
+      code = null;
+      showGate("이 코드의 커플 공간을 찾을 수 없어요. 코드를 다시 확인해 주세요.");
+      return;
+    }
+    data = res;
+    store.set("dice-cache", data);
+    renderAll();
+    loadPhotos();
+  } catch (e) {
+    const cached = store.get("dice-cache", null);
+    if (cached) { data = cached; renderAll(); }
+    if (!silent) toast("인터넷 연결을 확인해 주세요. 저장된 화면을 보여 드려요");
+  }
+}
+
+async function act(fn, args, okMsg) {
+  try {
+    const ok = await rpc(fn, Object.assign({ p_code: code }, args));
+    if (ok === false) { toast("저장하지 못했어요. 입력을 확인해 주세요"); return false; }
+    await load(true);
+    if (okMsg) toast(okMsg);
+    return true;
+  } catch (e) {
+    toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요");
+    return false;
+  }
+}
+
+// ===== 화면 전환 =====
+function showGate(msg) {
+  $("app").classList.add("hidden");
+  $("gate").classList.remove("hidden");
+  $("gateErr").textContent = msg || "";
+}
+
+function showApp() {
+  $("gate").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  $("myCode").textContent = code;
+}
+
+async function enter(c) {
+  code = c;
+  store.set("dice-code", c);
+  showApp();
+  const cached = store.get("dice-cache", null);
+  if (cached && cached.name !== undefined) { data = cached; renderAll(); }
+  await load(false);
+}
+
+// ===== 렌더링 =====
+function renderFilters() {
+  const wrap = $("filters");
+  wrap.innerHTML = "";
+  const entries = [["all", "전체"], ...Object.entries(CATEGORIES)];
+  for (const [key, label] of entries) {
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.textContent = label;
+    b.setAttribute("aria-pressed", key === activeCat);
+    b.onclick = () => { activeCat = key; renderFilters(); };
+    wrap.appendChild(b);
+  }
+  $("newCat").innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
+}
+
+function pool() {
+  const dt = doneTitles();
+  let list = allIdeas().filter(i => !dt.has(i.t));
+  if (activeCat !== "all") list = list.filter(i => i.c === activeCat);
+  return list;
+}
+
+function draw() {
+  const all = pool();
+  const list = all.filter(i => !current || i.t !== current.t || all.length === 1);
+  const card = $("card");
+  if (list.length === 0) {
+    current = null;
+    card.innerHTML = `<div class="placeholder">이 분류는 다 해 봤어요! 새 아이디어를 추가해 주세요 🎉</div>`;
+    $("redrawBtn").disabled = true; $("doneBtn").disabled = true;
+    return;
+  }
+  current = list[Math.floor(Math.random() * list.length)];
+  card.classList.remove("flip"); void card.offsetWidth; card.classList.add("flip");
+  setTimeout(() => {
+    card.innerHTML = `
+      <span class="tag">${CATEGORIES[current.c] || ""}</span>
+      <h2>${escapeHtml(current.t)}</h2>
+      <p>${escapeHtml(current.d || "")}</p>`;
+  }, 200);
+  $("redrawBtn").disabled = false; $("doneBtn").disabled = false;
+}
+
+async function markDone() {
+  if (!current) return;
+  const t = current.t;
+  $("doneBtn").disabled = true;
+  const ok = await act("dice_add_done", { p_title: t, p_date: todayLocal() }, "기록했어요! 상대 폰에도 보여요");
+  if (ok) {
+    current = null;
+    $("card").innerHTML = `<div class="placeholder">기록 완료! 다음 데이트도 뽑아 볼까요?</div>`;
+    $("redrawBtn").disabled = true;
+  } else {
+    $("doneBtn").disabled = false;
+  }
+}
+
+function renderPinned() {
+  $("pinnedText").textContent = data.pinned || "아직 비어 있어요. 꼭 함께 하고 싶은 한 가지를 적어 보세요";
+}
+
+function renderDone() {
+  const ul = $("doneList");
+  if (!data.done.length) { ul.innerHTML = `<li class="empty" style="border:none;background:none;padding:0">아직 비어 있어요. 첫 기록을 남겨 보세요!</li>`; return; }
+  ul.innerHTML = data.done.map(d => {
+    const ps = photos[d.id] || [];
+    const thumbs = ps.map(p => `<img src="${p.url}" alt="" loading="lazy" data-photo="${p.id}" data-done="${d.id}">`).join("");
+    const cam = ps.length < 3 ? `<button class="cam${ps.length ? "" : " small"}" data-add-photo="${d.id}" aria-label="사진 추가">📷</button>` : "";
+    return `<li class="done-item"><div class="done-row"><span>${escapeHtml(d.t)}</span><span class="right"><span class="when">${d.date}</span>${ps.length ? "" : cam}<button class="x" data-del-done="${d.id}" aria-label="기록 삭제">×</button></span></div>` +
+      (ps.length ? `<div class="thumbs">${thumbs}${cam}</div>` : "") + `</li>`;
+  }).join("");
+}
+
+function renderWish() {
+  const dt = doneTitles();
+  const items = customIdeas().filter(i => i.c === "wish");
+  if (!items.length) { $("wishList").innerHTML = `<li class="empty" style="border:none;background:none;padding:0">"우리가 고른 것" 분류로 아이디어를 추가해 보세요</li>`; return; }
+  $("wishList").innerHTML = items.map(i =>
+    `<li><span>${escapeHtml(i.t)}</span><span class="right"><span class="when">${dt.has(i.t) ? "했어요 ✓" : "하고 싶어요"}</span><button class="x" data-del-idea="${i.id}" aria-label="아이디어 삭제">×</button></span></li>`
+  ).join("");
+}
+
+function renderPool() {
+  const dt = doneTitles();
+  const ideas = allIdeas();
+  const left = ideas.filter(i => !dt.has(i.t)).length;
+  $("poolCount").textContent = `(남은 후보 ${left}개 / 전체 ${ideas.length}개)`;
+  $("poolList").innerHTML = Object.entries(CATEGORIES).map(([k, label]) => {
+    const items = ideas.filter(i => i.c === k);
+    if (!items.length) return "";
+    return `<h4>${label}</h4><ul class="list">` + items.map(i => {
+      const done = dt.has(i.t);
+      const del = i.id ? `<button class="x" data-del-idea="${i.id}" aria-label="아이디어 삭제">×</button>` : "";
+      return `<li class="${done ? "gone" : ""}"><span>${escapeHtml(i.t)}</span><span class="right"><span class="when">${done ? "했어요 ✓" : ""}</span>${del}</span></li>`;
+    }).join("") + `</ul>`;
+  }).join("");
+}
+
+function renderTimeline() {
+  if (!data.story.length) { $("timeline").innerHTML = `<li><span class="d">언젠가</span>우리의 첫 장면을 적어 보세요</li>`; return; }
+  $("timeline").innerHTML = data.story.map(x =>
+    `<li class="${x.big ? "big" : ""}"><span class="d">${escapeHtml(x.date)} <button class="x" data-del-story="${x.id}" aria-label="연대기 삭제">×</button></span>${x.big ? "<b>" + escapeHtml(x.t) + "</b>" : escapeHtml(x.t)}</li>`
+  ).join("");
+}
+
+function renderAll() {
+  renderPinned();
+  renderDone();
+  renderWish();
+  renderPool();
+  renderTimeline();
+}
+
+// ===== 사진 =====
+async function loadPhotos() {
+  try {
+    const out = await photoApi("list");
+    photos = out.photos || {};
+    renderDone();
+  } catch (e) {}
+}
+
+function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode")); };
+    img.src = url;
+  });
+}
+
+// 폰 사진을 긴 변 1280px, JPEG로 줄여서 올린다 (장당 약 200~400KB)
+async function compress(file) {
+  const img = await loadImage(file);
+  const scale = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.round(img.naturalWidth * scale), h = Math.round(img.naturalHeight * scale);
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+  return await new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error("encode")), "image/jpeg", 0.8));
+}
+
+async function uploadPhotos(doneId, files) {
+  const room = 3 - (photos[doneId] || []).length;
+  const list = Array.from(files).slice(0, Math.max(0, room));
+  if (!list.length) { toast("사진은 기록마다 3장까지예요"); return; }
+  if (files.length > list.length) toast(`3장까지라 ${list.length}장만 올릴게요`);
+  let ok = 0;
+  for (const f of list) {
+    try {
+      toast(`사진 올리는 중… (${ok + 1}/${list.length})`);
+      const blob = await compress(f);
+      const { path, signedUrl } = await photoApi("upload_url", { done_id: doneId });
+      const put = await fetch(signedUrl, { method: "PUT", headers: { "Content-Type": "image/jpeg", "x-upsert": "false" }, body: blob });
+      if (!put.ok) throw new Error("upload " + put.status);
+      await photoApi("confirm", { done_id: doneId, path });
+      ok++;
+    } catch (e) {
+      toast(e.message === "decode" ? "이 사진 형식은 열 수 없어요. 다른 사진으로 해 주세요" : "사진을 올리지 못했어요. 잠시 후 다시 해 주세요");
+    }
+  }
+  await loadPhotos();
+  if (ok) toast(`사진 ${ok}장을 올렸어요`);
+}
+
+document.addEventListener("click", (e) => {
+  const add = e.target.closest("[data-add-photo]");
+  if (add) { photoTarget = Number(add.dataset.addPhoto); $("photoInput").value = ""; $("photoInput").click(); return; }
+  const img = e.target.closest("img[data-photo]");
+  if (img) {
+    lbPhoto = Number(img.dataset.photo);
+    $("lbImg").src = img.src;
+    $("lightbox").classList.remove("hidden");
+  }
+});
+$("photoInput").onchange = () => { if (photoTarget && $("photoInput").files.length) uploadPhotos(photoTarget, $("photoInput").files); };
+$("lbClose").onclick = () => { $("lightbox").classList.add("hidden"); lbPhoto = null; };
+$("lightbox").onclick = (e) => { if (e.target.id === "lightbox") $("lbClose").onclick(); };
+$("lbDelete").onclick = async () => {
+  if (!lbPhoto || !confirm("이 사진을 지울까요? 상대 폰에서도 지워져요")) return;
+  try { await photoApi("delete", { photo_id: lbPhoto }); toast("사진을 지웠어요"); } catch (e) { toast("지우지 못했어요"); }
+  $("lbClose").onclick();
+  await loadPhotos();
+};
+
+// ===== 이벤트 =====
+$("drawBtn").onclick = draw;
+$("redrawBtn").onclick = draw;
+$("doneBtn").onclick = markDone;
+
+$("addForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const t = $("newTitle").value.trim();
+  if (!t) return;
+  if (await act("dice_add_idea", { p_title: t, p_descr: "우리가 직접 추가한 아이디어", p_cat: $("newCat").value }, "추가했어요!")) {
+    $("newTitle").value = "";
+  }
+};
+
+$("doneForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const t = $("doneTitle").value.trim();
+  const d = $("doneDate").value;
+  if (!t || !d) return;
+  if (await act("dice_add_done", { p_title: t, p_date: d }, "기록했어요!")) {
+    $("doneTitle").value = "";
+  }
+};
+
+$("storyForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const t = $("storyTitle").value.trim();
+  if (!t) return;
+  if (await act("dice_add_story", { p_date_label: $("storyDate").value.trim(), p_title: t, p_big: $("storyBig").checked }, "연대기에 더했어요")) {
+    $("storyTitle").value = ""; $("storyDate").value = ""; $("storyBig").checked = false;
+  }
+};
+
+$("pinEditBtn").onclick = () => {
+  $("pinInput").value = data.pinned || "";
+  $("pinForm").classList.toggle("hidden");
+  $("pinInput").focus();
+};
+$("pinForm").onsubmit = async (e) => {
+  e.preventDefault();
+  if (await act("dice_set_pinned", { p_text: $("pinInput").value.trim() }, "고정 미션을 바꿨어요")) {
+    $("pinForm").classList.add("hidden");
+  }
+};
+
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button.x");
+  if (!b) return;
+  if (b.dataset.delDone && confirm("이 기록을 지울까요? 상대 폰에서도 지워져요")) {
+    const id = Number(b.dataset.delDone);
+    if ((photos[id] || []).length) { try { await photoApi("delete", { done_id: id }); } catch (err) {} }
+    await act("dice_delete_done", { p_done_id: id }, "지웠어요");
+  } else if (b.dataset.delIdea && confirm("이 아이디어를 지울까요?")) {
+    await act("dice_delete_idea", { p_idea_id: Number(b.dataset.delIdea) }, "지웠어요");
+  } else if (b.dataset.delStory && confirm("연대기에서 이 줄을 지울까요?")) {
+    await act("dice_delete_story", { p_story_id: Number(b.dataset.delStory) }, "지웠어요");
+  }
+});
+
+$("createBtn").onclick = async () => {
+  $("createBtn").disabled = true;
+  try {
+    const c = await rpc("dice_create_couple", { p_name: "우리" });
+    $("newCode").textContent = c;
+    $("newWrap").classList.add("hidden");
+    $("createdWrap").classList.remove("hidden");
+    $("enterBtn").onclick = () => enter(c);
+    $("copyInviteBtn").onclick = () => copyText(inviteLink(c), "초대 링크를 복사했어요");
+  } catch (e) {
+    $("gateErr").textContent = "공간을 만들지 못했어요. 인터넷 연결을 확인해 주세요.";
+    $("createBtn").disabled = false;
+  }
+};
+
+$("joinForm").onsubmit = (e) => {
+  e.preventDefault();
+  const c = normCode($("joinCode").value);
+  if (!c) { $("gateErr").textContent = "코드는 숫자와 A~F 알파벳 12자리예요. 다시 확인해 주세요."; return; }
+  enter(c);
+};
+
+$("barInvite").onclick = () => copyText(inviteLink(code), "초대 링크를 복사했어요");
+$("barRefresh").onclick = () => load(false).then(() => toast("최신 기록을 불러왔어요"));
+$("barLeave").onclick = () => {
+  if (!confirm("이 폰에서 나갈까요? 기록은 그대로 남고, 코드로 다시 들어올 수 있어요.")) return;
+  store.del("dice-code"); store.del("dice-cache");
+  code = null;
+  showGate("");
+};
+
+$("deleteSpaceBtn").onclick = async () => {
+  const typed = window.prompt("우리 공간의 기록과 사진이 모두 지워지고 되돌릴 수 없어요.\n정말 삭제하려면 '삭제'라고 입력해 주세요.");
+  if (typed === null) return;
+  if (typed.trim() !== "삭제") { toast("'삭제'라고 정확히 입력해야 지워져요"); return; }
+  try {
+    await photoApi("delete_space", { confirm: "삭제" });
+    store.del("dice-code"); store.del("dice-cache");
+    code = null; photos = {};
+    showGate("우리 공간을 완전히 삭제했어요.");
+  } catch (e) {
+    toast("삭제하지 못했어요. 인터넷 연결을 확인하고 다시 해 주세요");
+  }
+};
+
+// 앱을 다시 열면 상대가 바꾼 내용을 불러온다
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible" && code) load(true);
+});
+
+// ===== 시작 =====
+renderFilters();
+(function start() {
+  const params = new URLSearchParams(location.search);
+  const fromUrl = normCode(params.get("code"));
+  if (fromUrl) {
+    history.replaceState(null, "", location.pathname);
+    enter(fromUrl);
+    return;
+  }
+  const saved = normCode(store.get("dice-code", null));
+  if (saved) enter(saved);
+  else showGate("");
+})();
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => { navigator.serviceWorker.register("sw.js").catch(() => {}); });
+}
+</script>
+</body>
+</html>
