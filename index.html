@@ -149,6 +149,12 @@
   .planpick { display: flex; gap: 8px; margin-top: 10px; }
   .planpick input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 10px; font-size: 14px; background: var(--card); }
   .planpick button { border: none; background: var(--ink); color: #fff; border-radius: 12px; padding: 0 16px; cursor: pointer; }
+  .tagrow { margin-top: -14px; }
+  .tagrow .chip { font-size: 13px; padding: 6px 12px; background: var(--bg); }
+  .tagrow .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .card .tags { margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .pool .tg { color: var(--muted); font-size: 12px; margin-left: 4px; }
+  .pool .list li.off span:first-child { color: var(--muted); }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
   .toast.show { opacity: .95; }
 </style>
@@ -209,6 +215,7 @@
     </section>
 
     <div class="filters" id="filters"></div>
+    <div class="filters tagrow" id="tagFilters"></div>
 
     <div class="stage">
       <div class="card" id="card">
@@ -318,82 +325,278 @@
 <script>
 const CATEGORIES = {
   wish:    "우리가 고른 것",
-  inspire: "영감 충전",
-  taste:   "취향 저격",
-  product: "생산적인 하루",
+  taste:   "우리 취향",
   active:  "몸 쓰기",
   first:   "처음 해 보기",
-  season:  "계절 한정",
-  indoor:  "비 오는 날",
-  cheap:   "만 원의 행복",
+  inspire: "영감 충전",
+  food:    "맛 탐험",
+  home:    "집 데이트",
+  trip:    "근교 당일치기",
+  product: "생산적인 하루",
 };
 
+// 조건 태그: 여러 개를 겹쳐서 고를 수 있다 (g 필드에 쉼표로)
+const TAGS = {
+  in:    "☔ 실내",
+  cheap: "💸 만 원 이하",
+  short: "⏱ 2~3시간",
+  night: "🌙 저녁 이후",
+  dog:   "🐶 강아지와",
+};
+
+// 공용 아이디어. g: 조건 태그(in,cheap,short,night,dog), m: 할 수 있는 달(없으면 1년 내내)
 const BASE_IDEAS = [
-  { t: "전시 보고 감상 한 줄씩 교환하기", d: "관람 후 각자 가장 오래 본 작품과 이유를 한 줄로 써서 바꿔 읽기", c: "inspire" },
-  { t: "독립서점 투어, 서로에게 책 한 권 골라 주기", d: "포장지째 건네고 다음 데이트 때 서로 감상 나누기", c: "inspire" },
-  { t: "천문대에서 별 보기", d: "도시 불빛 밖에서 보는 별은 생각보다 많음", c: "inspire" },
-  { t: "건축 산책: 한 동네의 이름난 건물 돌아보기", d: "건물마다 사진 한 장, 마음에 드는 이유 한 마디", c: "inspire" },
-  { t: "라이브 재즈바", d: "앉아만 있는 게 아니라 음악에 몸을 맡기는 게 포인트", c: "inspire" },
-  { t: "식물원 온실에서 한겨울 열대 탐험", d: "밖은 영하, 안은 정글. 외투 벗는 순간 계절 순간이동 완료", c: "inspire" },
-  { t: "연말 클래식 공연, 무대 뒤 합창석에서 보기", d: "지휘자 표정까지 정면으로 보이는 자리. 박수 타이밍은 옆 사람 따라 하기", c: "inspire" },
-  { t: "한강 하구 겨울 철새 탐조", d: "쌍안경 하나 나눠 들고 새 이름 맞히기. 다 오리라고 우기기 금지", c: "inspire" },
-  { t: "현대무용 공연 보고 동작 하나 따라 해 보기", d: "이해 안 되는 게 정상. 귀갓길 횡단보도 앞에서 한 동작 재현하면 성공", c: "inspire" },
-  { t: "국악 공연 보고 장단 하나 배워 오기", d: "덩 기덕 쿵 더러러러. 집에 가는 길 무릎 장구는 각자의 책임", c: "inspire" },
-  { t: "헌책방 골목에서 서로 태어난 해의 책 찾기", d: "판권면 발행연도 뒤지기 대결. 먼저 찾은 사람이 저녁 메뉴 결정권", c: "inspire" },
-  { t: "사진전 보고 같은 구도로 서로 찍어 주기", d: "마음에 든 작품 하나씩 골라 밖에서 그 구도 재현하기. 작가님께는 비밀로", c: "inspire" },
-  { t: "수목원에서 겨울눈 찾기", d: "잎 다 떨군 나무에 숨은 봄의 씨앗 관찰. 돋보기 하나면 겨울 숲이 갑자기 수다스러워짐", c: "inspire" },
-  { t: "올해 마지막 해넘이 보며 한 해 결산하기", d: "서쪽이 탁 트인 언덕에서 노을 보며 올해의 장면 베스트 3를 서로 발표하기. 해돋이보다 늦잠 친화적임", c: "inspire" },
-  { t: "몰입형 미디어아트 전시에서 작품 속 주인공 되기", d: "벽과 바닥이 움직이는 전시장에서 서로를 작품의 일부로 연출해 찍어 주기", c: "inspire" },
-  { t: "파스타 쿠킹 클래스", d: "생면부터 직접 뽑아서 이탈리아 한 접시 완성하기", c: "taste" },
-  { t: "주말 아침 사우나 데이트", d: "개운하게 몸 풀고 식혜와 맥반석 계란으로 마무리", c: "taste" },
-  { t: "플리마켓에서 특이한 물건 하나씩 사 주기", d: "예산 만 원, 상대가 절대 예상 못 할 물건 고르기", c: "taste" },
-  { t: "봄바람 부는 언덕 산책", d: "바람 좋은 날 골라서 전망 좋은 언덕까지 걷기. 칼바람 부는 날은 패스", c: "taste" },
-  { t: "그릭요거트 만들기", d: "직접 만든 요거트에 과일 토핑 올려 다음 날 아침까지 즐기기", c: "taste" },
-  { t: "치즈·살라미 직접 골라 이탈리안 플래터 만들기", d: "식재료 코너에서 각자 하나씩 모험 픽. 실패작도 와인 한 모금이면 용서", c: "taste" },
-  { t: "법원 공개 재판 방청하기", d: "평일 낮, 신분증 챙겨 조용히 입장. 판결은 판사님이, 사람 관찰과 감상평은 둘이", c: "taste" },
-  { t: "공항 출국장 구경하며 다음 여행지 정하기", d: "캐리어 든 사람들 행선지 맞히기. 비행기는 안 타도 설렘은 탑승 완료", c: "taste" },
-  { t: "티라미수 만들기 대결: 마스카르포네 vs 요구르트", d: "정통파와 요구르트파의 한판 승부. 심판은 숟가락", c: "taste" },
-  { t: "나폴리 vs 로마 피자 비교 순례", d: "쫄깃 도우파와 바삭 도우파의 한판 승부. 판정은 마지막 한 조각이 사라지는 속도로", c: "taste" },
-  { t: "동네 정의구현 원정대: 고장 난 시설 찾아 신고하기", d: "깨진 보도블록, 꺼진 가로등을 찾아 안전신문고로 접수. 처리 완료 알림이 오면 둘이 하이파이브", c: "taste" },
-  { t: "수입 식료품점에서 처음 보는 나라 간식 수집", d: "포장만 보고 하나씩 골라 블라인드 시식. 맛 평가는 국경 없이 냉정하게", c: "taste" },
-  { t: "이탈리아 여행 예행연습: 이탈리아어로 주문하기", d: "Buonasera부터 Il conto까지 열 문장 외워 이탈리안 식당 실전 투입. 한국어로 받아쳐도 기죽지 않기", c: "taste" },
-  { t: "겨울 리소토 대결: 버섯 vs 해산물", d: "쌀알 하나에도 정성이 필요한 요리. 저어 준 횟수가 많은 쪽이 이기는 걸로", c: "taste" },
-  { t: "지하철 순환선 한 바퀴, 사람 관찰 빙고", d: "출발 전에 '정장에 운동화', '책 읽는 사람' 같은 빙고판을 만들고 한 바퀴 돌며 먼저 채우기", c: "taste" },
-  { t: "목공 원데이 클래스로 생활용품 만들기", d: "도마나 선반처럼 집에서 매일 쓸 물건 하나 완성하기", c: "product" },
-  { t: "플로깅 데이트", d: "공원을 달리거나 걸으면서 쓰레기 줍기. 운동과 선행을 한 번에", c: "product" },
-  { t: "유기견 보호소 산책 봉사", d: "사전 신청 필수. 강아지들과 같이 걷는 하루", c: "product" },
-  { t: "둘만의 미니 잡지 만들기", d: "그동안 데이트 사진과 글로 한 권짜리 진(zine) 제작하기", c: "product" },
-  { t: "한 달 목표 세우고 같이 공부·작업하기", d: "각자 할 일 정하고 집중 시간 뒤에 맛있는 걸로 보상", c: "product" },
-  { t: "연탄 나눔 봉사", d: "앞치마에 까만 손자국은 훈장. 겨울 운동량은 헬스장 한 달 치", c: "product" },
-  { t: "같이 헌혈하고 든든한 한 끼", d: "팔 한 번 걷어 누군가를 돕는 하루. 끝나면 고기는 의무 사항", c: "product" },
-  { t: "심폐소생술 교육 같이 받기", d: "마네킹 상대로 가슴 압박 30회. 언젠가 누군가의 하루를 구할 기술", c: "product" },
-  { t: "무료급식소 배식 봉사", d: "사전 신청 후 앞치마 장착. 국자 실력은 현장에서 늘어요", c: "product" },
-  { t: "고무판화로 연하장 찍어 보내기", d: "새해 그림 새기고 한 장씩 찍어내기. 받는 사람 반응까지가 작품", c: "product" },
-  { t: "기증품 나눔가게 분류·진열 봉사", d: "남이 내놓은 물건 정리하며 세상 구경. 특이한 물건 발견하면 즉시 보고 의무", c: "product" },
-  { t: "가죽 공방에서 서로의 카드지갑 만들기", d: "바느질 한 땀마다 상대 이니셜 생각하기. 삐뚤어진 스티치는 수제품의 증거", c: "product" },
-  { t: "길고양이 겨울집 만들어 놓아 주기", d: "스티로폼 상자와 단열재로 한 채 완공. 설치는 주변 동의 먼저, 입주 여부는 고양이 마음대로", c: "product" },
-  { t: "새해 우리 연간 지도 만들기", d: "달력 한 장에 달마다 데이트 하나씩 미리 찜해 두기. 1월은 무조건 주사위로", c: "product" },
-  { t: "옷장 정리하고 헌 옷 기부하러 가기", d: "서로의 옷장을 냉정하게 심사한 뒤 안 입는 옷을 기부처에 전달하기. 패션 평가에 감정은 넣지 않기로 약속", c: "product" },
-  { t: "클라이밍 체험 수업 같이 듣기", d: "누가 더 높이 가나 내기. 진 사람이 저녁 메뉴 양보", c: "active" },
-  { t: "탱고 원데이 클래스", d: "발을 밟아도 웃으면서 넘어가기가 규칙", c: "first" },
+  { t: "클라이밍 체험 수업 같이 듣기", d: "누가 더 높이 가나 내기. 진 사람이 저녁 메뉴 양보", c: "active", g: "in" },
+  { t: "한강 따릉이 라이딩", d: "반포에서 시작해 원하는 다리까지. 편의점 라면으로 마무리", c: "active", g: "cheap", m: [3, 4, 5, 6, 7, 8, 9, 10, 11] },
+  { t: "서울 성곽길 한 구간 완주", d: "낙산 구간은 야경까지 챙길 수 있어요", c: "active", g: "cheap" },
+  { t: "겨울 야외 스케이트장", d: "넘어지는 사람이 핫초코 사기", c: "active", g: "cheap", m: [12, 1, 2] },
+  { t: "실내 서핑 또는 트램펄린 파크", d: "다음 날 근육통은 덤", c: "active", g: "in" },
+  { t: "북한산 야간 산행 (짧은 코스)", d: "헤드랜턴 챙기고, 정상보다 야경이 목표", c: "active", g: "night", m: [4, 5, 6, 7, 8, 9, 10] },
+  { t: "볼링 3게임 내기", d: "진 사람이 다음 데이트 코스 짜기", c: "active", g: "in,short,night" },
+  { t: "한강공원 배드민턴", d: "바람 부는 날은 셔틀콕이 제멋대로라 더 웃김", c: "active", g: "cheap", m: [4, 5, 6, 9, 10] },
+  { t: "탁구장에서 11점 내기", d: "어릴 때 실력이 나오는지 확인하는 날", c: "active", g: "in,cheap,short" },
+  { t: "실내 양궁 카페", d: "명중할 때마다 서로에게 하트 날리기", c: "active", g: "in,short" },
+  { t: "스크린 야구로 홈런 대결", d: "삼진 세 번이면 음료 쏘기", c: "active", g: "in,short,night" },
+  { t: "롤러장에서 손잡고 돌기", d: "넘어지면 일으켜 주기 무한 반복", c: "active", g: "in" },
+  { t: "아침 5km 같이 달리기", d: "끝나고 먹는 아침밥이 진짜 목적", c: "active", g: "cheap,short" },
+  { t: "한강 야간 러닝", d: "다리 조명 아래 같은 속도로 달리기", c: "active", g: "cheap,night", m: [4, 5, 6, 7, 8, 9, 10] },
+  { t: "수영장에서 자유형 50m 대결", d: "진 사람이 수영 끝나고 바나나우유", c: "active", g: "in,short" },
+  { t: "요가 원데이 클래스", d: "뻣뻣한 사람 놀리기 금지", c: "active", g: "in,short" },
+  { t: "인왕산 야경 산행", d: "짧게 올라 성곽 너머 서울 불빛 보기", c: "active", g: "cheap,night" },
+  { t: "카약이나 패들보드 체험", d: "물에 빠질 각오하고 여벌 옷 챙기기", c: "active", m: [6, 7, 8] },
+  { t: "눈썰매장", d: "어른 둘이 아이처럼 소리 지르는 날", c: "active", m: [12, 1, 2] },
+  { t: "스키장 당일치기", d: "초보는 초보끼리 넘어지며 배우기", c: "active", m: [12, 1, 2] },
+  { t: "골프 연습장에서 처음 채 잡아 보기", d: "공보다 바닥을 더 많이 쳐도 괜찮음", c: "active", g: "in,short" },
+  { t: "복싱 원데이 체험", d: "미트 치며 쌓인 스트레스 날리기", c: "active", g: "in,short" },
+  { t: "피클볼 체험", d: "테니스보다 쉽고 탁구보다 크게 움직이는 신상 운동", c: "active", g: "short" },
+  { t: "포켓볼 내기", d: "8번 공을 먼저 넣는 사람이 소원권", c: "active", g: "in,short,night" },
+  { t: "강아지와 만 보 걷기", d: "산책 코스를 새로 하나 개척하는 날", c: "active", g: "cheap,dog" },
+  { t: "강아지 동반 등산", d: "강아지가 먼저 정상에 도착하는 반전", c: "active", g: "dog", m: [3, 4, 5, 9, 10, 11] },
+  { t: "2인 줄넘기 챌린지", d: "둘이 한 줄로 몇 번까지 넘을 수 있을까", c: "active", g: "cheap,short" },
+  { t: "남산 계단 정복", d: "꼭대기에서 서울 내려다보며 숨 고르기", c: "active", g: "cheap,short" },
+  { t: "자전거 타고 한강 다리 하나 건너기", d: "다리 위에서 강바람 맞으며 잠깐 쉬기", c: "active", g: "cheap", m: [4, 5, 6, 9, 10] },
+  { t: "트레킹 앱으로 새 산책로 하나 완주", d: "지도에 우리만의 루트 기록 남기기", c: "active", g: "cheap" },
+  { t: "탱고 원데이 클래스", d: "발을 밟아도 웃으면서 넘어가기가 규칙", c: "first", g: "in,night" },
   { t: "둘이 처음 해 보는 것 다섯 가지 미션", d: "하루 안에 다섯 개 다 해내면 성공", c: "first" },
-  { t: "새벽 수산시장 구경 후 해장국", d: "일찍 일어난 사람이 이기는 데이트", c: "first" },
-  { t: "한강 따릉이 라이딩", d: "반포에서 시작해 원하는 다리까지. 편의점 라면으로 마무리", c: "active" },
-  { t: "서울 성곽길 한 구간 완주", d: "낙산 구간은 야경까지 챙길 수 있어요", c: "active" },
-  { t: "도자기 원데이 클래스", d: "서로의 컵을 만들어 주기. 완성품은 몇 주 뒤에 도착", c: "first" },
-  { t: "방탈출 카페 도전", d: "공포 테마는 합의 후에", c: "indoor" },
-  { t: "보드게임 카페에서 처음 보는 게임 3개", d: "룰 설명서 읽는 것도 데이트의 일부", c: "indoor" },
-  { t: "한 동네 골목만 걷는 '골목 탐험'", d: "지도 앱 금지. 마음에 드는 골목으로만 꺾기", c: "cheap" },
-  { t: "시장에서 만 원으로 저녁 장보기 대결", d: "각자 5천 원씩, 합쳐서 한 상 차리기", c: "cheap" },
-  { t: "필름 카메라 하나로 서로 찍어 주기", d: "현상할 때까지 결과는 비밀", c: "cheap" },
-  { t: "겨울 야외 스케이트장", d: "넘어지는 사람이 핫초코 사기", c: "season" },
-  { t: "크리스마스 마켓 구경", d: "서로에게 만 원 이하 선물 하나씩 몰래 사기", c: "season" },
-  { t: "벚꽃 대신 새벽 야경 드라이브", d: "인파 없는 시간대를 노리는 게 포인트", c: "season" },
-  { t: "실내 서핑 또는 트램펄린 파크", d: "다음 날 근육통은 덤", c: "indoor" },
-  { t: "쿠킹 클래스에서 낯선 나라 요리", d: "평소에 절대 안 먹던 나라로 고르기", c: "first" },
-  { t: "북한산 야간 산행 (짧은 코스)", d: "헤드랜턴 챙기고, 정상보다 야경이 목표", c: "active" },
-  { t: "무작위 버스 타고 종점까지", d: "내려서 처음 보이는 식당에서 밥 먹기", c: "cheap" },
-  { t: "VR 체험관", d: "현실에서 못 하는 모험을 같이", c: "indoor" },
+  { t: "도자기 원데이 클래스", d: "서로의 컵을 만들어 주기. 완성품은 몇 주 뒤에 도착", c: "first", g: "in" },
+  { t: "방탈출 카페 도전", d: "공포 테마는 합의 후에", c: "first", g: "in,short" },
+  { t: "보드게임 카페에서 처음 보는 게임 3개", d: "룰 설명서 읽는 것도 데이트의 일부", c: "first", g: "in,cheap,short" },
+  { t: "무작위 버스 타고 종점까지", d: "내려서 처음 보이는 식당에서 밥 먹기", c: "first", g: "cheap" },
+  { t: "VR 체험관", d: "현실에서 못 하는 모험을 같이", c: "first", g: "in,short" },
+  { t: "향수 공방에서 서로의 향 만들기", d: "상대를 떠올리며 고른 향의 이름까지 지어 주기", c: "first", g: "in" },
+  { t: "반지 공방에서 반지 만들기", d: "망치질로 두드린 만큼 의미가 생김", c: "first", g: "in" },
+  { t: "플라워 클래스 꽃다발", d: "서로에게 줄 꽃다발을 각자 만들기", c: "first", g: "in,short" },
+  { t: "캔들 만들기", d: "향과 색을 서로 골라 주기", c: "first", g: "in,short" },
+  { t: "칵테일 클래스", d: "배운 레시피는 집 데이트 때 써먹기", c: "first", g: "in,night" },
+  { t: "바리스타 원데이 클래스", d: "에스프레소 추출부터 우유 스팀까지", c: "first", g: "in" },
+  { t: "타로 카페에서 재미로 점 보기", d: "결과는 믿고 싶은 것만 믿기로", c: "first", g: "in,short" },
+  { t: "컨셉 사진관에서 테마 사진", d: "교복, 정장, 레트로 중 하나 골라 변신", c: "first", g: "in,short" },
+  { t: "오락실 리듬게임 대결", d: "펌프나 드럼 게임으로 리듬감 대결", c: "first", g: "in,cheap,short" },
+  { t: "스탠드업 코미디 공연", d: "웃음 참기 대결은 반드시 짐", c: "first", g: "in,night" },
+  { t: "즉흥연극 원데이 클래스", d: "부끄러움은 입장할 때 맡겨 두기", c: "first", g: "in" },
+  { t: "수어 기초 배우기", d: "둘만 아는 손 인사 하나 만들기", c: "first", g: "in,cheap" },
+  { t: "실내 낚시 카페", d: "물고기보다 서로 낚는 데 집중", c: "first", g: "in,short" },
+  { t: "한강 유람선", d: "강 위에서 보는 서울은 다른 도시", c: "first", g: "night", m: [4, 5, 6, 7, 8, 9, 10] },
+  { t: "고궁 야간 관람", d: "달빛 아래 궁궐 산책은 예약 필수", c: "first", g: "night", m: [4, 5, 6, 9, 10] },
+  { t: "한복 입고 고궁 나들이", d: "한복을 입으면 입장료가 무료인 곳이 많음", c: "first", g: "cheap", m: [3, 4, 5, 9, 10, 11] },
+  { t: "승마 체험", d: "말과 눈 맞추기부터 시작", c: "first" },
+  { t: "도장 공방에서 이름 도장 새기기", d: "서로의 이름을 새겨서 교환하기", c: "first", g: "in,short" },
+  { t: "패러글라이딩", d: "하늘에서 내려다보는 데이트", c: "first", m: [4, 5, 6, 9, 10] },
+  { t: "템플스테이 하루", d: "새벽 예불과 발우공양으로 마음 비우기", c: "first" },
+  { t: "칼림바 만들어 연주해 보기", d: "작은 악기로 둘만의 노래 한 소절", c: "first", g: "in" },
+  { t: "합주실 빌려서 드럼과 건반 쳐 보기", d: "악보 없이 막 쳐도 둘이면 밴드", c: "first", g: "in,night" },
+  { t: "라디오 공개방송 방청", d: "생방송의 긴장감을 객석에서 같이 느끼기", c: "first", g: "in" },
+  { t: "퀴즈 펍 참가", d: "팀 이름 정하는 데 10분 쓰는 건 국룰", c: "first", g: "in,night" },
+  { t: "머더 미스터리 게임", d: "범인을 맞히려다 서로를 의심하게 되는 밤", c: "first", g: "in,night" },
+  { t: "인형 뽑기 만 원 한도 대결", d: "뽑은 인형은 서로에게 선물", c: "first", g: "cheap,short" },
+  { t: "비행기 안 타고 공항 데이트", d: "전망대에서 이착륙 구경하며 여행 계획", c: "first", g: "cheap" },
+  { t: "심야 영화관 맨 앞줄", d: "새벽 영화는 관객이 적어 우리 전용관 같음", c: "first", g: "in,night" },
+  { t: "목소리 녹음실에서 노래 녹음", d: "둘의 듀엣을 음원처럼 남기기", c: "first", g: "in,short" },
+  { t: "마라톤·러닝 대회 5km 함께 신청", d: "완주 메달을 커플템으로", c: "first", m: [3, 4, 5, 9, 10, 11] },
+  { t: "전시 보고 감상 한 줄씩 교환하기", d: "관람 후 각자 가장 오래 본 작품과 이유를 한 줄로 써서 바꿔 읽기", c: "inspire", g: "in" },
+  { t: "독립서점 투어, 서로에게 책 한 권 골라 주기", d: "포장지째 건네고 다음 데이트 때 서로 감상 나누기", c: "inspire", g: "in,cheap" },
+  { t: "천문대에서 별 보기", d: "도시 불빛 밖에서 보는 별은 생각보다 많음", c: "inspire", g: "night" },
+  { t: "건축 산책: 한 동네의 이름난 건물 돌아보기", d: "건물마다 사진 한 장, 마음에 드는 이유 한 마디", c: "inspire", g: "cheap" },
+  { t: "라이브 재즈바", d: "앉아만 있는 게 아니라 음악에 몸을 맡기는 게 포인트", c: "inspire", g: "in,night" },
+  { t: "식물원 온실에서 한겨울 열대 탐험", d: "밖은 영하, 안은 정글. 외투 벗는 순간 계절 순간이동 완료", c: "inspire", g: "in", m: [12, 1, 2] },
+  { t: "연말 클래식 공연, 무대 뒤 합창석에서 보기", d: "지휘자 표정까지 정면으로 보이는 자리. 박수 타이밍은 옆 사람 따라 하기", c: "inspire", g: "in,night", m: [12] },
+  { t: "한강 하구 겨울 철새 탐조", d: "쌍안경 하나 나눠 들고 새 이름 맞히기. 다 오리라고 우기기 금지", c: "inspire", m: [11, 12, 1, 2] },
+  { t: "현대무용 공연 보고 동작 하나 따라 해 보기", d: "이해 안 되는 게 정상. 귀갓길 횡단보도 앞에서 한 동작 재현하면 성공", c: "inspire", g: "in,night" },
+  { t: "국악 공연 보고 장단 하나 배워 오기", d: "덩 기덕 쿵 더러러러. 집에 가는 길 무릎 장구는 각자의 책임", c: "inspire", g: "in" },
+  { t: "헌책방 골목에서 서로 태어난 해의 책 찾기", d: "판권면 발행연도 뒤지기 대결. 먼저 찾은 사람이 저녁 메뉴 결정권", c: "inspire", g: "in,cheap" },
+  { t: "사진전 보고 같은 구도로 서로 찍어 주기", d: "마음에 든 작품 하나씩 골라 밖에서 그 구도 재현하기. 작가님께는 비밀로", c: "inspire", g: "in" },
+  { t: "수목원에서 겨울눈 찾기", d: "잎 다 떨군 나무에 숨은 봄의 씨앗 관찰. 돋보기 하나면 겨울 숲이 갑자기 수다스러워짐", c: "inspire", m: [12, 1, 2] },
+  { t: "올해 마지막 해넘이 보며 한 해 결산하기", d: "서쪽이 탁 트인 언덕에서 노을 보며 올해의 장면 베스트 3를 서로 발표하기. 해돋이보다 늦잠 친화적임", c: "inspire", g: "cheap", m: [12] },
+  { t: "몰입형 미디어아트 전시에서 작품 속 주인공 되기", d: "벽과 바닥이 움직이는 전시장에서 서로를 작품의 일부로 연출해 찍어 주기", c: "inspire", g: "in" },
+  { t: "한 동네 골목만 걷는 '골목 탐험'", d: "지도 앱 금지. 마음에 드는 골목으로만 꺾기", c: "inspire", g: "cheap" },
+  { t: "필름 카메라 하나로 서로 찍어 주기", d: "현상할 때까지 결과는 비밀", c: "inspire", g: "cheap" },
+  { t: "크리스마스 마켓 구경", d: "서로에게 만 원 이하 선물 하나씩 몰래 사기", c: "inspire", g: "night", m: [11, 12] },
+  { t: "박물관 야간 개장", d: "사람 적은 저녁 박물관은 분위기가 다름", c: "inspire", g: "in,night,cheap" },
+  { t: "시 낭독회나 북토크 참석", d: "좋았던 문장 하나씩 적어 와서 바꿔 읽기", c: "inspire", g: "in,cheap" },
+  { t: "주제 하나 정해서 사진 산책", d: "'빨간 것', '동그란 것'처럼 주제만 정하고 20장씩", c: "inspire", g: "cheap" },
+  { t: "남산에서 서울 야경 보기", d: "케이블카든 걸어서든 꼭대기에서 불빛 구경", c: "inspire", g: "cheap,night" },
+  { t: "미술관 무료 관람일 맞춰 가기", d: "무료일수록 더 꼼꼼히 보게 됨", c: "inspire", g: "in,cheap" },
+  { t: "소극장 연극", d: "배우와 눈 마주칠 만큼 가까운 무대", c: "inspire", g: "in,night" },
+  { t: "인디밴드 라이브 클럽", d: "모르는 밴드가 오늘부터 최애가 될지도", c: "inspire", g: "in,night" },
+  { t: "독립영화 보고 감독과의 대화", d: "끝나고 질문 하나 던지기 도전", c: "inspire", g: "in,night" },
+  { t: "공예 전시 보고 갖고 싶은 것 하나 고르기", d: "산다면 어떤 걸 살지 서로 맞혀 보기", c: "inspire", g: "in,cheap" },
+  { t: "플라네타리움 돔 영상", d: "누워서 보는 우주 여행", c: "inspire", g: "in,short" },
+  { t: "근대 건축 골목 산책", d: "오래된 교회와 공사관이 있는 골목을 천천히", c: "inspire", g: "cheap,short" },
+  { t: "뮤지컬 관람", d: "커튼콜 때 노래 따라 부르기는 참기", c: "inspire", g: "in,night" },
+  { t: "교양 강연 같이 듣기", d: "철학, 역사, 과학 중 아무거나 처음 듣는 주제로", c: "inspire", g: "in,cheap" },
+  { t: "벚꽃 야경 산책", d: "밤 벚꽃은 낮보다 조용하고 예쁨", c: "inspire", g: "cheap,night", m: [4] },
+  { t: "단풍 산책", d: "노란 은행잎 길에서 같은 장면 사진 찍기", c: "inspire", g: "cheap", m: [10, 11] },
+  { t: "첫눈 오는 날 산책", d: "예보에 첫눈이 뜨면 무조건 출동", c: "inspire", g: "cheap,short", m: [11, 12, 1] },
+  { t: "동네 서점 큐레이션 구경", d: "서점 주인의 추천 서가에서 한 권씩 고르기", c: "inspire", g: "in,cheap,short" },
+  { t: "오래된 다방에서 옛날 커피", d: "쌍화차에 계란 노른자 띄워 마셔 보기", c: "inspire", g: "in,cheap,short" },
+  { t: "야외 조각공원 산책", d: "작품 앞에서 같은 포즈로 사진 찍기", c: "inspire", g: "cheap", m: [4, 5, 6, 9, 10] },
+  { t: "새벽 수산시장 구경 후 해장국", d: "일찍 일어난 사람이 이기는 데이트", c: "food" },
+  { t: "시장에서 만 원으로 저녁 장보기 대결", d: "각자 5천 원씩, 합쳐서 한 상 차리기", c: "food", g: "cheap" },
+  { t: "쿠킹 클래스에서 낯선 나라 요리", d: "평소에 절대 안 먹던 나라로 고르기", c: "food", g: "in" },
+  { t: "평양냉면 vs 함흥냉면 비교 시식", d: "같은 날 두 집을 돌고 육수파와 비빔파로 갈라서 토론하기", c: "food", g: "short" },
+  { t: "30년 넘은 노포 찾아가기", d: "간판이 오래될수록 기대감도 커짐. 사장님께 가게 역사 한 줄 여쭤보기", c: "food", g: "short" },
+  { t: "동네 빵집 세 곳 순례하고 우리만의 빵 지도 만들기", d: "가게마다 대표 빵 하나씩만 사서 별점 매기기", c: "food", g: "cheap,short" },
+  { t: "시장 먹자골목 3천 원 이하만 먹기 챌린지", d: "둘이 합쳐 만 원으로 몇 가지를 먹을 수 있는지 도전", c: "food", g: "cheap" },
+  { t: "서로의 인생 메뉴 대접하기", d: "각자 제일 좋아하는 식당에 상대를 데려가는 날. 왜 좋은지 프레젠테이션 필수", c: "food" },
+  { t: "처음 보는 나라 음식점 가기", d: "조지아, 페루, 에티오피아처럼 메뉴판이 수수께끼인 곳으로", c: "food", g: "in" },
+  { t: "베트남 음식점에서 베트남어로 주문해 보기", d: "쌀국수 하나 시키는 데에도 성조 연습이 필요함", c: "food", g: "in,short" },
+  { t: "동네 중국집 짜장면 랭킹 매기기", d: "세 곳을 돌며 면발·소스·단무지까지 채점표 작성", c: "food", g: "short" },
+  { t: "붕어빵 지도 만들기", d: "겨울 한정 길거리 간식. 팥파와 슈크림파 중 누가 이기나", c: "food", g: "cheap,short", m: [12, 1, 2] },
+  { t: "길거리 간식 투어: 호떡·어묵·군고구마", d: "손 시린 날일수록 맛있는 것들만 모아서", c: "food", g: "cheap,short", m: [12, 1, 2] },
+  { t: "여름 콩국수 맛집 순례", d: "설탕파 vs 소금파, 오늘 결판을 내자", c: "food", g: "short", m: [6, 7, 8] },
+  { t: "빙수 원정대", d: "팥빙수부터 과일빙수까지 한 그릇씩 나눠 먹기", c: "food", g: "in,short", m: [6, 7, 8] },
+  { t: "해장 투어: 곰탕·순댓국·북엇국 중 하나 정복", d: "국물 한 숟갈에 지난밤이 씻겨 내려감", c: "food", g: "short" },
+  { t: "칵테일 바에서 서로의 이미지로 주문해 주기", d: "바텐더에게 상대를 한 문장으로 설명하고 맡겨 보기", c: "food", g: "in,night" },
+  { t: "전통주 시음하고 마음에 드는 한 병 고르기", d: "막걸리부터 증류주까지, 우리 입맛 지도를 그려 보기", c: "food", g: "in,night" },
+  { t: "2만 원 이하 와인 블라인드 테스트", d: "가격표를 가리고 비싼 줄 알았던 와인 맞히기", c: "food", g: "in,night" },
+  { t: "라멘 국물 투어", d: "돈코츠·쇼유·미소 중 오늘은 어느 국물로 갈까", c: "food", g: "in,short" },
+  { t: "마라탕 재료 대신 골라 주기", d: "상대 입맛을 얼마나 아는지 재료 바구니로 증명하기", c: "food", g: "in,short" },
+  { t: "떡볶이 맛집 비교 시식", d: "쌀떡 vs 밀떡, 국물 vs 꾸덕. 승자는 다음 데이트 메뉴 선택권", c: "food", g: "cheap,short" },
+  { t: "수제 맥주 양조장 투어", d: "만드는 과정을 보고 마시면 맛이 두 배", c: "food", g: "in,night" },
+  { t: "야시장 구경하며 저녁 해결하기", d: "푸드트럭을 한 바퀴 돌며 하나씩 나눠 먹기", c: "food", g: "night", m: [4, 5, 6, 7, 8, 9, 10] },
+  { t: "돼지 특수부위 맛보기 공부", d: "항정살, 가브리살, 갈매기살을 구분할 수 있게 되는 날", c: "food", g: "in,night" },
+  { t: "비건 레스토랑 체험", d: "고기 없이도 배부를 수 있는지 직접 확인하기", c: "food", g: "in" },
+  { t: "점심 오마카세로 사치 부리기", d: "저녁보다 가벼운 가격으로 셰프의 코스를 맛보기", c: "food", g: "in" },
+  { t: "딤섬 브런치", d: "바구니를 하나씩 열 때마다 작은 선물 받는 기분", c: "food", g: "in,short" },
+  { t: "편의점 신상 디저트 품평회", d: "만 원으로 신상만 골라서 심사위원 놀이", c: "food", g: "cheap,short,night" },
+  { t: "도시락 싸서 한강 피크닉", d: "김밥은 각자 한 줄씩 직접 말아 오기", c: "food", g: "cheap", m: [4, 5, 6, 9, 10] },
+  { t: "매운맛 단계 도전", d: "한 단계씩 올리며 먼저 포기하는 사람이 계산하기", c: "food", g: "in,short" },
+  { t: "수산시장에서 회 떠서 집에서 먹기", d: "가격 흥정도 데이트의 일부", c: "food", g: "night" },
+  { t: "칼국수와 만두 노포 점심", d: "든든하고 따뜻하고 저렴한 삼박자", c: "food", g: "cheap,short" },
+  { t: "이색 아이스크림 가게 투어", d: "흑임자, 쑥, 치즈처럼 처음 보는 맛만 고르기", c: "food", g: "cheap,short", m: [6, 7, 8] },
+  { t: "숨은 국밥 맛집 찾기", d: "지도 앱 별점 말고 현지 어르신 줄 서는 곳으로", c: "food", g: "cheap,short" },
+  { t: "크리스마스 케이크 직접 고르기 투어", d: "케이크 가게 세 곳의 진열대만 구경해도 연말 기분", c: "food", g: "short", m: [12] },
+  { t: "제철 과일로 과일 가게 털기", d: "딸기·귤·복숭아처럼 그 달 가장 맛있는 과일 하나 정해서 먹방", c: "food", g: "cheap,short" },
+  { t: "해장 라면 대결: 끓이는 방식 하나씩", d: "물 양, 계란 타이밍, 파 넣는 순서까지 자존심 싸움", c: "food", g: "in,cheap,short" },
+  { t: "아침 일찍 브런치 맛집 오픈런", d: "줄 서기 싫어하는 사람도 오픈런은 재미있음", c: "food", g: "short" },
+  { t: "치킨 3사 블라인드 테스트", d: "브랜드를 가리고 우리만의 치킨 순위 정하기", c: "food", g: "in,night" },
+  { t: "시장 순대 골목에서 내장 부위 공부", d: "막창, 오소리감투… 이름 외우면 단골 인정", c: "food", g: "cheap,short" },
+  { t: "영화 3부작 정주행 마라톤", d: "간식은 1편마다 바꾸기. 중간에 잠들면 벌칙", c: "home", g: "in,cheap,night" },
+  { t: "둘만의 홈카페: 라테아트 연습", d: "하트가 나올 때까지. 실패작은 전부 마셔야 함", c: "home", g: "in,cheap" },
+  { t: "1000피스 퍼즐 완성하기", d: "가장자리부터 하자는 사람과 색깔부터 하자는 사람의 대결", c: "home", g: "in,cheap" },
+  { t: "보드게임 리그전", d: "3판 2선승제로 진 사람이 설거지 담당", c: "home", g: "in,cheap,night" },
+  { t: "요리책 한 권 골라 레시피 하나 정복", d: "완성 사진을 책 표지와 똑같은 구도로 찍기", c: "home", g: "in" },
+  { t: "홈 스파 데이", d: "마스크팩 붙이고 서로 어깨 마사지 해 주기", c: "home", g: "in,cheap" },
+  { t: "어릴 적 사진 보여 주며 인생 브리핑", d: "흑역사 사진 한 장씩은 반드시 공개", c: "home", g: "in,cheap" },
+  { t: "둘만의 퀴즈쇼: 서로에 대한 문제 20개", d: "맞힌 개수만큼 소원권 획득", c: "home", g: "in,cheap,short" },
+  { t: "집에서 와인과 치즈 페어링", d: "마트 치즈 세 가지와 와인 한 병으로 소믈리에 놀이", c: "home", g: "in,night" },
+  { t: "레고 같이 조립하기", d: "설명서는 한 사람만 볼 수 있는 규칙", c: "home", g: "in" },
+  { t: "홈 노래방", d: "점수 기능을 켜고 듀엣곡으로 최고점 도전", c: "home", g: "in,cheap,night" },
+  { t: "파자마 파티와 라면 끓이기 대결", d: "같은 라면, 다른 레시피. 심사는 서로가 아닌 강아지가?", c: "home", g: "in,cheap,night" },
+  { t: "같이 화분 분갈이하고 식물 이름 지어 주기", d: "둘이 함께 키우는 첫 번째 식물", c: "home", g: "in,cheap" },
+  { t: "인생 영화 맞바꿔 보기", d: "각자 최애 영화를 상대에게 보여 주고 감상평 듣기", c: "home", g: "in,cheap,night" },
+  { t: "거실 홈 캠핑", d: "텐트나 이불 요새를 만들고 랜턴만 켜 두기", c: "home", g: "in,cheap,night" },
+  { t: "1년 뒤에 열어 볼 편지 쓰기", d: "봉투에 날짜를 적어 두고 캘린더에도 알림 걸기", c: "home", g: "in,cheap,short" },
+  { t: "서로 초상화 그려 주기", d: "닮지 않을수록 소장 가치가 올라감", c: "home", g: "in,cheap,short" },
+  { t: "다큐멘터리 한 편 보고 토론하기", d: "끝나고 30분 동안 서로 반대편 입장에 서 보기", c: "home", g: "in,cheap,night" },
+  { t: "우리만의 플레이리스트 만들기", d: "각자 5곡씩 넣고 곡마다 사연 한 줄", c: "home", g: "in,cheap,short" },
+  { t: "만두 빚기", d: "예쁘게 빚은 쪽이 아니라 안 터진 쪽이 승리", c: "home", g: "in,cheap" },
+  { t: "팬케이크 브런치", d: "누가 더 높이 쌓는지 대결", c: "home", g: "in,cheap,short" },
+  { t: "홈트레이닝 커플 챌린지", d: "플랭크 오래 버티기로 오늘의 설거지 당번 정하기", c: "home", g: "in,cheap,short" },
+  { t: "대청소하고 배달 파티", d: "청소 구역을 뽑기로 정하고 끝나면 제일 먹고 싶은 걸로 보상", c: "home", g: "in" },
+  { t: "가구 배치 바꾸기", d: "같은 집도 배치만 바꾸면 새 집 같음", c: "home", g: "in,cheap" },
+  { t: "우리 집 영화관 놀이", d: "팝콘 직접 튀기고 손으로 만든 티켓 검표까지", c: "home", g: "in,cheap,night" },
+  { t: "같은 책 각자 읽고 북토크", d: "짧은 소설 한 권이면 하루 만에 가능", c: "home", g: "in,cheap" },
+  { t: "십자말풀이·스도쿠 대결", d: "머리 쓰는 데이트도 데이트", c: "home", g: "in,cheap,short" },
+  { t: "달고나 만들기", d: "모양 뽑기까지 성공하면 소원 하나", c: "home", g: "in,cheap,short" },
+  { t: "강아지 노즈워크 장난감 만들기", d: "헌 수건과 간식으로 만드는 우리 강아지 퍼즐", c: "home", g: "in,cheap,short,dog" },
+  { t: "홈 바: 칵테일 레시피 세 개 따라 하기", d: "셰이커 대신 텀블러로도 충분함", c: "home", g: "in,night" },
+  { t: "다음 여행 일정표 짜기", d: "가고 싶은 곳을 하나씩 말하고 지도에 핀 꽂기", c: "home", g: "in,cheap" },
+  { t: "둘이 브이로그 한 편 만들기", d: "오늘 하루를 3분짜리 영상으로 편집해 보기", c: "home", g: "in" },
+  { t: "비 오는 날 전 부치기", d: "부침개 뒤집기 성공률로 오늘의 요리왕 결정", c: "home", g: "in,night" },
+  { t: "카드게임 토너먼트", d: "원카드, 할리갈리, 화투 중 종목은 주사위로", c: "home", g: "in,cheap,short" },
+  { t: "우리 집 미슐랭", d: "한 사람씩 요리하고 서로 별점과 심사평 남기기", c: "home", g: "in" },
+  { t: "유튜브 따라 하는 원데이 클래스", d: "뜨개질, 캘리그라피, 종이접기 중 하나 도전", c: "home", g: "in,cheap" },
+  { t: "옥상이나 베란다에서 별자리 앱 켜고 별 보기", d: "도시에서도 밝은 별 몇 개는 찾을 수 있음", c: "home", g: "cheap,night" },
+  { t: "올해 결산 발표회", d: "각자 올해의 순간 5장을 슬라이드로 만들어 발표하기", c: "home", g: "in,cheap", m: [12, 1] },
+  { t: "크리스마스 카드 직접 만들기", d: "서로에게, 그리고 고마운 사람 한 명에게", c: "home", g: "in,cheap", m: [11, 12] },
+  { t: "미니 김치 담그기", d: "배추 반 포기로 둘만의 김장", c: "home", g: "in", m: [11, 12] },
+  { t: "향초 켜고 아무것도 안 하기", d: "핸드폰은 다른 방에. 30분만 서로만 보기", c: "home", g: "in,cheap,short" },
+  { t: "간단한 마술 하나씩 배워서 보여 주기", d: "속는 척도 예의", c: "home", g: "in,cheap,short" },
+  { t: "벚꽃 대신 새벽 야경 드라이브", d: "인파 없는 시간대를 노리는 게 포인트", c: "trip", g: "night" },
+  { t: "강화도 한 바퀴 드라이브", d: "평화전망대, 시장, 해안도로를 이어서 섬 일주", c: "trip" },
+  { t: "두물머리 산책", d: "물안개 피는 이른 아침이면 더 좋음", c: "trip", g: "cheap" },
+  { t: "레일바이크 타기", d: "둘이 페달을 밟아야 앞으로 가는 협동 데이트", c: "trip", m: [3, 4, 5, 6, 9, 10, 11] },
+  { t: "춘천 당일치기: 닭갈비와 호수 산책", d: "기차 타고 가는 것부터 여행 기분", c: "trip" },
+  { t: "수원 화성 성곽길 걷기", d: "성곽을 따라 한 바퀴 돌고 통닭거리로 마무리", c: "trip" },
+  { t: "인천 차이나타운과 개항장 거리", d: "짜장면 원조 이야기와 근대 건물 구경", c: "trip" },
+  { t: "파주 출판도시 책 구경", d: "건물마다 출판사라 걷기만 해도 책 냄새", c: "trip" },
+  { t: "남한산성 둘레길", d: "서울 가까운 산성 한 바퀴, 내려와서 닭백숙", c: "trip" },
+  { t: "대부도 해넘이와 바지락 칼국수", d: "갯벌 너머로 지는 해 보기", c: "trip" },
+  { t: "섬 트레킹: 무의도", d: "다리로 이어진 섬을 걷고 바닷바람 맞기", c: "trip", m: [4, 5, 6, 9, 10] },
+  { t: "KTX로 강릉 당일치기", d: "바다 보고 커피 마시고 저녁엔 서울 도착", c: "trip" },
+  { t: "경춘선 아무 역에서 내리기", d: "역 이름이 마음에 드는 곳에서 즉흥 하차", c: "trip", g: "cheap" },
+  { t: "오이도 빨간 등대와 조개구이", d: "지하철로 갈 수 있는 바다", c: "trip", g: "night" },
+  { t: "해 질 녘 산사에서 강 내려다보기", d: "남양주 쪽 산사에서 두 강이 만나는 풍경 보기", c: "trip", g: "cheap" },
+  { t: "광명동굴 탐험", d: "한여름에도 서늘한 동굴 속 와인 저장고 구경", c: "trip", g: "in" },
+  { t: "한탄강 주상절리길 걷기", d: "협곡 위에 걸린 길을 걷는 아찔한 산책", c: "trip", m: [3, 4, 5, 9, 10, 11] },
+  { t: "섬 하나 정해서 배 타고 들어가기", d: "배 시간표에 맞춰 움직이는 하루", c: "trip", m: [4, 5, 6, 7, 8, 9, 10] },
+  { t: "왕송호수 둘레길과 기차 박물관", d: "호수 한 바퀴 돌고 옛날 기차 구경", c: "trip" },
+  { t: "여주 강변 자전거 길", d: "강 따라 페달 밟고 쌀밥 정식으로 마무리", c: "trip", m: [4, 5, 6, 9, 10] },
+  { t: "수상레포츠 체험", d: "바나나보트에서 누가 먼저 떨어지나", c: "trip", m: [6, 7, 8] },
+  { t: "이천 도자기 마을 구경", d: "공방 골목을 돌며 마음에 드는 그릇 하나 고르기", c: "trip" },
+  { t: "민속촌에서 옛날 사람 되어 보기", d: "한복 입고 옛 마을 골목 걷기", c: "trip" },
+  { t: "포천 아트밸리", d: "채석장이 호수와 공연장이 된 곳", c: "trip", m: [4, 5, 6, 7, 8, 9, 10] },
+  { t: "행주산성 올라 한강 내려다보기", d: "역사 공부 반, 산책 반", c: "trip", g: "cheap" },
+  { t: "가평 섬 나들이", d: "강 위의 섬에서 자전거 타고 한 바퀴", c: "trip", m: [4, 5, 6, 9, 10] },
+  { t: "양평 연꽃 정원", d: "연꽃이 피는 한여름 아침이 제일 예쁨", c: "trip", m: [7, 8] },
+  { t: "눈 오는 날 근교 설경 드라이브", d: "기상예보에 눈 소식이 있으면 바로 출발", c: "trip", m: [12, 1, 2] },
+  { t: "반딧불이 보러 가기", d: "초여름 밤, 불 끄고 숲속 작은 빛 찾기", c: "trip", g: "night", m: [6] },
+  { t: "단풍 명소 당일치기", d: "가을엔 서울 근교 산이 전부 전시장", c: "trip", m: [10, 11] },
+  { t: "벚꽃 따라 근교 드라이브", d: "꽃길 하나 정해서 창문 열고 천천히", c: "trip", m: [4] },
+  { t: "기차 타고 처음 가 보는 도시 하나 찍고 오기", d: "역 앞 시장에서 점심 먹고 돌아오기", c: "trip" },
+  { t: "목공 원데이 클래스로 생활용품 만들기", d: "도마나 선반처럼 집에서 매일 쓸 물건 하나 완성하기", c: "product", g: "in" },
+  { t: "플로깅 데이트", d: "공원을 달리거나 걸으면서 쓰레기 줍기. 운동과 선행을 한 번에", c: "product", g: "cheap,short" },
+  { t: "유기견 보호소 산책 봉사", d: "사전 신청 필수. 강아지들과 같이 걷는 하루", c: "product", g: "cheap" },
+  { t: "둘만의 미니 잡지 만들기", d: "그동안 데이트 사진과 글로 한 권짜리 진(zine) 제작하기", c: "product", g: "in,cheap" },
+  { t: "한 달 목표 세우고 같이 공부·작업하기", d: "각자 할 일 정하고 집중 시간 뒤에 맛있는 걸로 보상", c: "product", g: "in,cheap" },
+  { t: "연탄 나눔 봉사", d: "앞치마에 까만 손자국은 훈장. 겨울 운동량은 헬스장 한 달 치", c: "product", g: "cheap", m: [11, 12, 1, 2] },
+  { t: "같이 헌혈하고 든든한 한 끼", d: "팔 한 번 걷어 누군가를 돕는 하루. 끝나면 고기는 의무 사항", c: "product", g: "in,cheap,short" },
+  { t: "심폐소생술 교육 같이 받기", d: "마네킹 상대로 가슴 압박 30회. 언젠가 누군가의 하루를 구할 기술", c: "product", g: "in,cheap,short" },
+  { t: "무료급식소 배식 봉사", d: "사전 신청 후 앞치마 장착. 국자 실력은 현장에서 늘어요", c: "product", g: "cheap" },
+  { t: "고무판화로 연하장 찍어 보내기", d: "새해 그림 새기고 한 장씩 찍어내기. 받는 사람 반응까지가 작품", c: "product", g: "in,cheap", m: [12, 1] },
+  { t: "기증품 나눔가게 분류·진열 봉사", d: "남이 내놓은 물건 정리하며 세상 구경. 특이한 물건 발견하면 즉시 보고 의무", c: "product", g: "in,cheap" },
+  { t: "가죽 공방에서 서로의 카드지갑 만들기", d: "바느질 한 땀마다 상대 이니셜 생각하기. 삐뚤어진 스티치는 수제품의 증거", c: "product", g: "in" },
+  { t: "길고양이 겨울집 만들어 놓아 주기", d: "스티로폼 상자와 단열재로 한 채 완공. 설치는 주변 동의 먼저, 입주 여부는 고양이 마음대로", c: "product", g: "cheap", m: [11, 12, 1, 2] },
+  { t: "새해 우리 연간 지도 만들기", d: "달력 한 장에 달마다 데이트 하나씩 미리 찜해 두기. 1월은 무조건 주사위로", c: "product", g: "in,cheap,short", m: [12, 1] },
+  { t: "옷장 정리하고 헌 옷 기부하러 가기", d: "서로의 옷장을 냉정하게 심사한 뒤 안 입는 옷을 기부처에 전달하기. 패션 평가에 감정은 넣지 않기로 약속", c: "product", g: "cheap" },
+  { t: "둘이 같이 자격증 하나 공부 시작", d: "시험 날짜를 캘린더에 박고 서로 감독관 되기", c: "product", g: "in,cheap" },
+  { t: "사진 정리해서 포토북 만들기", d: "올해 사진 중 베스트만 골라 한 권으로", c: "product", g: "in" },
+  { t: "동네 도서관 자원봉사", d: "책 정리하다 보면 읽고 싶은 책이 생김", c: "product", g: "in,cheap" },
+  { t: "둘만의 여행 적금 만들기", d: "목표 여행지와 금액을 정하고 첫 입금까지", c: "product", g: "in,cheap,short" },
+  { t: "외국어 하나 같이 시작하기", d: "하루 10문장씩 서로에게 퀴즈 내기", c: "product", g: "in,cheap" },
+  { t: "둘만의 웹페이지 만들기", d: "우리 이야기를 담은 작은 사이트 하나", c: "product", g: "in,cheap" },
+  { t: "주말 텃밭 시작하기", d: "상추 하나라도 직접 키워서 먹으면 감동", c: "product", g: "cheap", m: [3, 4, 5, 6] },
+  { t: "안 쓰는 물건 정리해서 중고로 팔기", d: "판 돈으로 맛있는 거 먹기", c: "product", g: "in,cheap" },
+  { t: "커플 독서 모임 만들기", d: "한 달에 한 권, 둘이서 하는 북클럽", c: "product", g: "in,cheap" },
+  { t: "반려견 훈련 클래스 같이 듣기", d: "강아지보다 보호자가 더 많이 배움", c: "product", g: "dog" },
+  { t: "1일 1장 그림일기 시작", d: "첫 장은 오늘 같이 그리기", c: "product", g: "in,cheap,short" },
+  { t: "서로의 이력서나 포트폴리오 봐 주기", d: "가장 냉정하고 다정한 첨삭", c: "product", g: "in,cheap,short" },
+  { t: "동네 가게 사장님 인터뷰 기록하기", d: "단골집의 역사를 한 페이지로 남기기", c: "product", g: "cheap" },
+  { t: "곧 사라질 동네 풍경 찍어 두기", d: "재개발 예정지나 오래된 간판을 기록으로", c: "product", g: "cheap" },
+  { t: "길에서 10명에게 좋아하는 것 묻기", d: "모은 대답으로 작은 카드 만들기", c: "product", g: "cheap" },
+  { t: "우리 동네 맛집 지도 직접 만들기", d: "단골집에 별명 붙여서 한 장짜리 지도로", c: "product", g: "in,cheap" },
+  { t: "헌 책 기부하고 한 권씩 데려오기", d: "책 교환 서가에서 서로에게 맞는 책 찾기", c: "product", g: "cheap,short" },
 ];
 
 // ===== 서버 연결 (Supabase, 커플 코드 방식) =====
@@ -439,6 +642,7 @@ const $ = (id) => document.getElementById(id);
 let code = null;
 let data = { name: "우리", pinned: "", story: [], done: [], ideas: [] };
 let activeCat = "all";
+let activeTags = new Set();
 let photos = {};
 let photoTarget = null;
 let lbPhoto = null;
@@ -538,10 +742,15 @@ async function enter(c) {
 }
 
 // ===== 렌더링 =====
+function inSeason(i) { return !i.m || i.m.includes(new Date().getMonth() + 1); }
+function tagsOf(i) { return (i.g || "").split(",").filter(Boolean); }
+function tagIcons(i) { return tagsOf(i).map(k => (TAGS[k] || "").split(" ")[0]).join(" "); }
+
 function renderFilters() {
   const wrap = $("filters");
   wrap.innerHTML = "";
-  const entries = [["all", "전체"], ...Object.entries(CATEGORIES)];
+  const have = new Set(allIdeas().map(i => i.c));
+  const entries = [["all", "전체"], ...Object.entries(CATEGORIES).filter(([k]) => have.has(k) || k === "wish")];
   for (const [key, label] of entries) {
     const b = document.createElement("button");
     b.className = "chip";
@@ -550,13 +759,24 @@ function renderFilters() {
     b.onclick = () => { activeCat = key; renderFilters(); };
     wrap.appendChild(b);
   }
+  const tw = $("tagFilters");
+  tw.innerHTML = "";
+  for (const [key, label] of Object.entries(TAGS)) {
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.textContent = label;
+    b.setAttribute("aria-pressed", activeTags.has(key));
+    b.onclick = () => { activeTags.has(key) ? activeTags.delete(key) : activeTags.add(key); renderFilters(); };
+    tw.appendChild(b);
+  }
   $("newCat").innerHTML = Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}">${v}</option>`).join("");
 }
 
 function pool() {
   const dt = doneTitles();
-  let list = allIdeas().filter(i => !dt.has(i.t));
+  let list = allIdeas().filter(i => !dt.has(i.t) && inSeason(i));
   if (activeCat !== "all") list = list.filter(i => i.c === activeCat);
+  if (activeTags.size) list = list.filter(i => { const t = tagsOf(i); return [...activeTags].every(k => t.includes(k)); });
   return list;
 }
 
@@ -566,7 +786,9 @@ function draw() {
   const card = $("card");
   if (list.length === 0) {
     current = null;
-    card.innerHTML = `<div class="placeholder">이 분류는 다 해 봤어요! 새 아이디어를 추가해 주세요 🎉</div>`;
+    card.innerHTML = activeTags.size
+      ? `<div class="placeholder">이 조건에 맞는 아이디어가 없어요. 조건을 하나 풀어 보세요</div>`
+      : `<div class="placeholder">이 분류는 다 해 봤어요! 새 아이디어를 추가해 주세요 🎉</div>`;
     $("redrawBtn").disabled = true; $("doneBtn").disabled = true; $("planBtn").disabled = true; $("planPick").classList.add("hidden");
     return;
   }
@@ -576,7 +798,8 @@ function draw() {
     card.innerHTML = `
       <span class="tag">${CATEGORIES[current.c] || ""}</span>
       <h2>${escapeHtml(current.t)}</h2>
-      <p>${escapeHtml(current.d || "")}</p>`;
+      <p>${escapeHtml(current.d || "")}</p>
+      ${tagsOf(current).length ? `<div class="tags">${tagsOf(current).map(k => TAGS[k]).join(" · ")}</div>` : ""}`;
   }, 200);
   $("redrawBtn").disabled = false; $("doneBtn").disabled = false; $("planBtn").disabled = false; $("planPick").classList.add("hidden");
 }
@@ -623,15 +846,17 @@ function renderWish() {
 function renderPool() {
   const dt = doneTitles();
   const ideas = allIdeas();
-  const left = ideas.filter(i => !dt.has(i.t)).length;
+  const left = ideas.filter(i => !dt.has(i.t) && inSeason(i)).length;
   $("poolCount").textContent = `(남은 후보 ${left}개 / 전체 ${ideas.length}개)`;
   $("poolList").innerHTML = Object.entries(CATEGORIES).map(([k, label]) => {
     const items = ideas.filter(i => i.c === k);
     if (!items.length) return "";
     return `<h4>${label}</h4><ul class="list">` + items.map(i => {
       const done = dt.has(i.t);
+      const off = !inSeason(i);
       const del = i.id ? `<button class="x" data-del-idea="${i.id}" aria-label="아이디어 삭제">×</button>` : "";
-      return `<li class="${done ? "gone" : ""}"><span>${escapeHtml(i.t)}</span><span class="right"><span class="when">${done ? "했어요 ✓" : ""}</span>${del}</span></li>`;
+      const ic = tagIcons(i);
+      return `<li class="${done ? "gone" : off ? "off" : ""}"><span>${escapeHtml(i.t)}${ic ? `<span class="tg">${ic}</span>` : ""}</span><span class="right"><span class="when">${done ? "했어요 ✓" : off ? "제철 아님" : ""}</span>${del}</span></li>`;
     }).join("") + `</ul>`;
   }).join("");
 }
@@ -644,6 +869,7 @@ function renderTimeline() {
 }
 
 function renderAll() {
+  renderFilters();
   renderPlans();
   renderPinned();
   renderDone();
