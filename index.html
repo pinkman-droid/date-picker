@@ -135,6 +135,20 @@
   .lightbox img { max-width: 100%; max-height: 78vh; border-radius: 12px; }
   .lightbox .lb-actions { display: flex; gap: 10px; }
   .lightbox button { border: 1px solid #5a4f48; background: none; color: #fff; border-radius: 999px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
+  .plans { display: flex; flex-direction: column; gap: 8px; }
+  .plan { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; gap: 12px; align-items: center; }
+  .plan .dday { min-width: 58px; text-align: center; font-weight: 800; color: var(--accent); font-size: 15px; background: var(--accent-soft); border-radius: 10px; padding: 8px 4px; }
+  .plan .dday.today { background: var(--accent); color: #fff; }
+  .plan .dday.past { background: #f1ece6; color: var(--muted); }
+  .plan .body { flex: 1; min-width: 0; }
+  .plan .body b { display: block; font-size: 15px; }
+  .plan .body small { color: var(--muted); font-size: 12px; }
+  .plan .ops { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .plan .ops a, .plan .ops button.pill { font-size: 12px; border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; background: var(--card); color: var(--ink); text-decoration: none; cursor: pointer; }
+  .plan .ops button.pill.go { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .planpick { display: flex; gap: 8px; margin-top: 10px; }
+  .planpick input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 10px; font-size: 14px; background: var(--card); }
+  .planpick button { border: none; background: var(--ink); color: #fff; border-radius: 12px; padding: 0 16px; cursor: pointer; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
   .toast.show { opacity: .95; }
 </style>
@@ -181,6 +195,19 @@
       </span>
     </div>
 
+    <section style="margin-top:0;margin-bottom:24px">
+      <h3>📅 다가오는 데이트</h3>
+      <div class="plans" id="planList"></div>
+      <details class="sub">
+        <summary>예정 직접 넣기</summary>
+        <form id="planForm">
+          <input id="planDate" type="date" required>
+          <input id="planTitle" placeholder="예: 정동진 일출 보러 가기" maxlength="100" required>
+          <button type="submit">넣기</button>
+        </form>
+      </details>
+    </section>
+
     <div class="filters" id="filters"></div>
 
     <div class="stage">
@@ -192,8 +219,13 @@
     <button class="draw" id="drawBtn">데이트 뽑기</button>
     <div class="actions">
       <button id="redrawBtn" disabled>다른 거!</button>
+      <button id="planBtn" disabled>📅 이날 할래요</button>
       <button id="doneBtn" disabled>이거 했어요 ✓</button>
     </div>
+    <form class="planpick hidden" id="planPick">
+      <input type="date" id="pickDate" required>
+      <button type="submit">예정에 넣기</button>
+    </form>
 
     <section>
       <h3>📌 언젠가 꼭</h3>
@@ -260,6 +292,9 @@
       <details class="sub">
         <summary>⚙️ 설정</summary>
         <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+          <label style="font-size:14px">구글 캘린더에 넣을 때 제목 앞에 붙일 말
+            <input id="calPrefix" maxlength="20" placeholder="예: 데이트" style="width:100%;margin-top:6px;border:1px solid var(--line);border-radius:12px;padding:10px;font-size:14px;background:var(--card)">
+          </label>
           <a href="privacy.html" style="color:var(--ink);font-size:14px">개인정보 처리방침</a>
           <button class="btn ghost" id="deleteSpaceBtn" style="color:#c0392b">우리 공간 완전히 삭제하기</button>
           <small style="color:var(--muted);line-height:1.5">기록, 아이디어, 연대기, 사진이 모두 지워지고 되돌릴 수 없어요. 두 사람 폰 모두에서 사라져요.</small>
@@ -532,7 +567,7 @@ function draw() {
   if (list.length === 0) {
     current = null;
     card.innerHTML = `<div class="placeholder">이 분류는 다 해 봤어요! 새 아이디어를 추가해 주세요 🎉</div>`;
-    $("redrawBtn").disabled = true; $("doneBtn").disabled = true;
+    $("redrawBtn").disabled = true; $("doneBtn").disabled = true; $("planBtn").disabled = true; $("planPick").classList.add("hidden");
     return;
   }
   current = list[Math.floor(Math.random() * list.length)];
@@ -543,7 +578,7 @@ function draw() {
       <h2>${escapeHtml(current.t)}</h2>
       <p>${escapeHtml(current.d || "")}</p>`;
   }, 200);
-  $("redrawBtn").disabled = false; $("doneBtn").disabled = false;
+  $("redrawBtn").disabled = false; $("doneBtn").disabled = false; $("planBtn").disabled = false; $("planPick").classList.add("hidden");
 }
 
 async function markDone() {
@@ -609,12 +644,97 @@ function renderTimeline() {
 }
 
 function renderAll() {
+  renderPlans();
   renderPinned();
   renderDone();
   renderWish();
   renderPool();
   renderTimeline();
 }
+
+// ===== 데이트 예정 =====
+function ymd(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }
+function daysUntil(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  const target = new Date(y, m - 1, d);
+  const now = new Date(); const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target - today) / 86400000);
+}
+const WEEK = ["일", "월", "화", "수", "목", "금", "토"];
+function prettyDate(dateStr) {
+  const [y, m, d] = dateStr.split("-").map(Number);
+  return `${m}월 ${d}일(${WEEK[new Date(y, m - 1, d).getDay()]})`;
+}
+function calPrefix() { return (store.get("dice-cal-prefix", "") || "데이트").trim(); }
+function gcalLink(p) {
+  const [y, m, d] = p.date.split("-").map(Number);
+  const next = new Date(y, m - 1, d + 1);
+  const dates = p.date.replace(/-/g, "") + "/" + ymd(next).replace(/-/g, "");
+  const text = calPrefix() + " " + p.t;
+  return "https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(text) +
+    "&dates=" + dates + "&details=" + encodeURIComponent("재미있는 주사위 영감에서 정한 데이트");
+}
+function renderPlans() {
+  const box = $("planList");
+  const plans = data.plans || [];
+  if (!plans.length) {
+    box.innerHTML = `<div class="empty" style="color:var(--muted);font-size:14px">아직 예정이 없어요. 주사위를 굴리고 📅 이날 할래요를 눌러 보세요</div>`;
+    return;
+  }
+  box.innerHTML = plans.map(p => {
+    const n = daysUntil(p.date);
+    const label = n > 0 ? `D-${n}` : n === 0 ? "D-DAY" : "지남";
+    const cls = n === 0 ? "today" : n < 0 ? "past" : "";
+    const ops = n <= 0
+      ? `<button class="pill go" data-complete-plan="${p.id}">했어요 ✓</button><button class="x" data-del-plan="${p.id}" aria-label="예정 삭제">×</button>`
+      : `<a href="${gcalLink(p)}" target="_blank" rel="noopener">📆 캘린더</a><button class="x" data-del-plan="${p.id}" aria-label="예정 삭제">×</button>`;
+    return `<div class="plan"><div class="dday ${cls}">${label}</div><div class="body"><b>${escapeHtml(p.t)}</b><small>${prettyDate(p.date)}${n < 0 ? " · 다녀왔나요?" : ""}</small></div><div class="ops">${ops}</div></div>`;
+  }).join("");
+}
+
+$("planBtn").onclick = () => {
+  if (!current) return;
+  const t = new Date(); t.setDate(t.getDate() + 1);
+  $("pickDate").value = ymd(t);
+  $("planPick").classList.toggle("hidden");
+};
+$("planPick").onsubmit = async (e) => {
+  e.preventDefault();
+  if (!current || !$("pickDate").value) return;
+  const title = current.t;
+  if (await act("dice_add_plan", { p_title: title, p_date: $("pickDate").value, p_descr: current.d || "" }, `${prettyDate($("pickDate").value)}로 예정에 넣었어요`)) {
+    $("planPick").classList.add("hidden");
+    current = null;
+    $("card").innerHTML = `<div class="placeholder">예정에 넣었어요! 위 📅 다가오는 데이트에서 확인하세요</div>`;
+    $("redrawBtn").disabled = true; $("doneBtn").disabled = true; $("planBtn").disabled = true;
+  }
+};
+$("planForm").onsubmit = async (e) => {
+  e.preventDefault();
+  const t = $("planTitle").value.trim(), d = $("planDate").value;
+  if (!t || !d) return;
+  if (await act("dice_add_plan", { p_title: t, p_date: d, p_descr: "" }, "예정에 넣었어요")) $("planTitle").value = "";
+};
+$("calPrefix").value = store.get("dice-cal-prefix", "") || "";
+$("calPrefix").onchange = () => { store.set("dice-cal-prefix", $("calPrefix").value.trim()); renderPlans(); toast("저장했어요"); };
+
+document.addEventListener("click", async (e) => {
+  const c = e.target.closest("[data-complete-plan]");
+  if (c) {
+    c.disabled = true;
+    try {
+      const doneId = await rpc("dice_complete_plan", { p_code: code, p_plan_id: Number(c.dataset.completePlan) });
+      await load(true);
+      if (doneId) {
+        $("card").innerHTML = `<div class="placeholder">기록으로 옮겼어요! 오늘의 사진도 남겨 볼까요?<br><br><button class="btn accent" data-add-photo="${doneId}">📷 사진 올리기</button></div>`;
+        $("card").scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    } catch (err) { toast("저장하지 못했어요. 인터넷 연결을 확인해 주세요"); c.disabled = false; }
+    return;
+  }
+  const d = e.target.closest("[data-del-plan]");
+  if (d && confirm("이 예정을 지울까요?")) await act("dice_delete_plan", { p_plan_id: Number(d.dataset.delPlan) }, "지웠어요");
+});
 
 // ===== 사진 =====
 async function loadPhotos() {
