@@ -155,6 +155,8 @@
   .card .tags { margin-top: 12px; font-size: 13px; color: var(--muted); }
   .pool .tg { color: var(--muted); font-size: 12px; margin-left: 4px; }
   .pool .list li.off span:first-child { color: var(--muted); }
+  .hidebtn { margin-top: 12px; border: none; background: none; color: var(--muted); font-size: 12px; cursor: pointer; text-decoration: underline; }
+  .hidebtn.small { margin: 0; font-size: 11px; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
   .toast.show { opacity: .95; }
 </style>
@@ -682,8 +684,10 @@ async function copyText(text, okMsg) {
 }
 
 // ===== 데이터 =====
-function customIdeas() { return data.ideas.map(i => ({ t: i.t, d: i.d || "우리가 직접 추가한 아이디어", c: i.c, id: i.id })); }
-function allIdeas() { return BASE_IDEAS.concat(customIdeas()); }
+function customIdeas() { return data.ideas.filter(i => i.c !== "hide").map(i => ({ t: i.t, d: i.d || "우리가 직접 추가한 아이디어", c: i.c, id: i.id })); }
+function hiddenList() { return data.ideas.filter(i => i.c === "hide"); }
+function hiddenTitles() { return new Set(hiddenList().map(i => i.t)); }
+function allIdeas() { const h = hiddenTitles(); return BASE_IDEAS.filter(i => !h.has(i.t)).concat(customIdeas()); }
 function doneTitles() { return new Set(data.done.map(d => d.t)); }
 
 async function load(silent) {
@@ -799,7 +803,8 @@ function draw() {
       <span class="tag">${CATEGORIES[current.c] || ""}</span>
       <h2>${escapeHtml(current.t)}</h2>
       <p>${escapeHtml(current.d || "")}</p>
-      ${tagsOf(current).length ? `<div class="tags">${tagsOf(current).map(k => TAGS[k]).join(" · ")}</div>` : ""}`;
+      ${tagsOf(current).length ? `<div class="tags">${tagsOf(current).map(k => TAGS[k]).join(" · ")}</div>` : ""}
+      ${current.id ? "" : `<button class="hidebtn" data-hide-idea="${escapeHtml(current.t)}">🙅 우리는 이거 빼기</button>`}`;
   }, 200);
   $("redrawBtn").disabled = false; $("doneBtn").disabled = false; $("planBtn").disabled = false; $("planPick").classList.add("hidden");
 }
@@ -854,11 +859,12 @@ function renderPool() {
     return `<h4>${label}</h4><ul class="list">` + items.map(i => {
       const done = dt.has(i.t);
       const off = !inSeason(i);
-      const del = i.id ? `<button class="x" data-del-idea="${i.id}" aria-label="아이디어 삭제">×</button>` : "";
+      const del = i.id ? `<button class="x" data-del-idea="${i.id}" aria-label="아이디어 삭제">×</button>` : `<button class="hidebtn small" data-hide-idea="${escapeHtml(i.t)}" aria-label="우리 뽑기에서 빼기">빼기</button>`;
       const ic = tagIcons(i);
       return `<li class="${done ? "gone" : off ? "off" : ""}"><span>${escapeHtml(i.t)}${ic ? `<span class="tg">${ic}</span>` : ""}</span><span class="right"><span class="when">${done ? "했어요 ✓" : off ? "제철 아님" : ""}</span>${del}</span></li>`;
     }).join("") + `</ul>`;
-  }).join("");
+  }).join("") + (hiddenList().length ? `<h4>🙅 우리가 뺀 아이디어</h4><ul class="list">` + hiddenList().map(h =>
+    `<li class="off"><span>${escapeHtml(h.t)}</span><span class="right"><button class="hidebtn small" data-unhide-idea="${h.id}">되살리기</button></span></li>`).join("") + `</ul>` : "");
 }
 
 function renderTimeline() {
@@ -960,6 +966,24 @@ document.addEventListener("click", async (e) => {
   }
   const d = e.target.closest("[data-del-plan]");
   if (d && confirm("이 예정을 지울까요?")) await act("dice_delete_plan", { p_plan_id: Number(d.dataset.delPlan) }, "지웠어요");
+});
+
+// ===== 우리 뽑기에서 빼기 =====
+document.addEventListener("click", async (e) => {
+  const h = e.target.closest("[data-hide-idea]");
+  if (h) {
+    const t = h.dataset.hideIdea;
+    if (await act("dice_add_idea", { p_title: t, p_descr: "", p_cat: "hide" }, "우리 뽑기에서 뺐어요. 뽑기 상자 맨 아래에서 되살릴 수 있어요")) {
+      if (current && current.t === t) {
+        current = null;
+        $("card").innerHTML = `<div class="placeholder">다시는 안 나와요. 다른 걸 뽑아 볼까요?</div>`;
+        $("redrawBtn").disabled = true; $("doneBtn").disabled = true; $("planBtn").disabled = true;
+      }
+    }
+    return;
+  }
+  const u = e.target.closest("[data-unhide-idea]");
+  if (u) await act("dice_delete_idea", { p_idea_id: Number(u.dataset.unhideIdea) }, "되살렸어요");
 });
 
 // ===== 사진 =====
